@@ -1,0 +1,30 @@
+#COMP90024 Team 5 — sentiment microservice (ChengYuan Wu & student IDs:1733129).
+#Fission environment for Python.
+apiVersion: fission.io/v1
+kind: Environment
+metadata:
+  name: python
+spec:
+  builder:
+    command: build
+    container:
+      name: builder
+      resources: {}
+    image: fission/python-builder
+    podspec:
+      containers:
+      - name: builder
+        resources: {}
+  imagepullsecret: ""
+  keeparchive: false
+  poolsize: 3
+  resources: {}
+  runtime:
+    container:
+      name: python
+      resources: {}
+    image: fission/python-env
+    # Do not set an empty runtime.podspec.containers[] here — Fission merges it with
+    # the Function podspec and "pod spec wins", which wipes Function env vars
+    # (REDDIT_LIMIT, ELASTICSEARCH_*, etc.) from the specialised newdeploy Pods.
+  version: 3

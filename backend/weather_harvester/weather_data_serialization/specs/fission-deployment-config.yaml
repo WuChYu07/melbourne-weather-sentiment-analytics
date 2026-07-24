@@ -1,0 +1,5 @@
+# Unique UID so this spec dir can be applied independently from roberta_analyst/specs.
+apiVersion: fission.io/v1
+kind: DeploymentConfig
+name: weather-clean-migration
+uid: b7e8f9a0-6234-5678-9abc-def012345678

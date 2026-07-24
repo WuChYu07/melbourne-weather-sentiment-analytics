@@ -1,0 +1,22 @@
+#COMP90024 Team 5 — ChengYuan Wu 1733129.
+# This is the horizontal pod autoscaler configuration for the sentiment service.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: sentiment-service
+  labels:
+    app: sentiment-service
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: sentiment-service
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70

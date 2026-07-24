@@ -1,0 +1,11 @@
+.venv
+backend/.env
+backend/local.env
+/*/__pycache__/
+**/__pycache__/
+.DS_Store
+*.pyc
+.pytest_cache/
+
+# Never commit real Elasticsearch credentials
+backend/services/region_defaults.json

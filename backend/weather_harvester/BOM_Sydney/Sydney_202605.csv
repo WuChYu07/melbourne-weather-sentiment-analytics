@@ -1,0 +1,19 @@
+"Daily Weather Observations for Sydney Olympic Park, New South Wales for May 2026"
+"Prepared at 05:36 UTC on Tuesday 12 May 2026   IDCJDW2061.202605"
+"Copyright 2003 Commonwealth Bureau of Meteorology"
+"Observations from Sydney Olympic Park, about 10 km west of the CBD."
+"Observations were drawn from Sydney Olympic Park AWS (Archery Centre) {station 066212}"
+
+,"Date","Minimum temperature (°C)","Maximum temperature (°C)","Rainfall (mm)","Evaporation (mm)","Sunshine (hours)","Direction of maximum wind gust ","Speed of maximum wind gust (km/h)","Time of maximum wind gust","9am Temperature (°C)","9am relative humidity (%)","9am cloud amount (oktas)","9am wind direction","9am wind speed (km/h)","9am MSL pressure (hPa)","3pm Temperature (°C)","3pm relative humidity (%)","3pm cloud amount (oktas)","3pm wind direction","3pm wind speed (km/h)","3pm MSL pressure (hPa)"
+,2026-05-1,14.1,,0,,,,,,18.4,95,,NW,4,,23.4,57,,ESE,11,
+,2026-05-2,15.3,25.9,0.2,,,NE,28,12:52,18.8,87,,E,7,,24.2,64,,ENE,9,
+,2026-05-3,14.4,26.3,0,,,NNE,28,16:05,19.6,91,,WNW,4,,25.6,53,,NE,11,
+,2026-05-4,15.5,21.4,0,,,WNW,19,09:12,17.9,93,,WNW,6,,20.4,79,,N,6,
+,2026-05-5,11.5,23.6,2.0,,,W,33,11:51,18.1,62,,WNW,11,,23.3,38,,WNW,13,
+,2026-05-6,10.1,23.4,0.8,,,E,17,16:07,16.1,69,,WNW,7,,22.7,52,,ENE,7,
+,2026-05-7,8.8,19.5,0.4,,,W,52,15:42,16.1,64,,NW,9,,16.5,28,,WSW,17,
+,2026-05-8,7.5,21.2,0.2,,,W,43,13:21,15.2,53,,WNW,9,,20.4,35,,SW,15,
+,2026-05-9,10.1,22.8,0,,,ESE,20,14:33,15.5,63,,W,7,,20.4,48,,ESE,13,
+,2026-05-10,9.7,23.4,0,,,ESE,28,13:28,15.0,79,,WNW,11,,21.1,57,,ESE,17,
+,2026-05-11,11.2,23.4,0,,,ESE,30,17:52,16.8,83,,WNW,6,,21.5,62,,SE,17,
+,2026-05-12,12.0,,0,,,,,,16.4,96,,WNW,6,,19.6,66,,SE,20,

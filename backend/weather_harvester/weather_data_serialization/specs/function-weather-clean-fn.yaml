@@ -1,0 +1,58 @@
+apiVersion: fission.io/v1
+kind: Function
+metadata:
+  name: weather-clean-migrate-fn
+spec:
+  InvokeStrategy:
+    ExecutionStrategy:
+      ExecutorType: newdeploy
+      # Scale to zero between runs to reduce idle cluster load; cron wakes it every ~2 days.
+      MinScale: 0
+      MaxScale: 2
+      TargetCPUPercent: 80
+      SpecializationTimeout: 120
+    StrategyType: execution
+  environment:
+    name: python
+    namespace: ""
+  # Large indices may need a higher timeout (matches harvester-style ceiling).
+  functionTimeout: 3600
+  idletimeout: 120
+  package:
+    functionName: migrate_clean.main
+    packageref:
+      name: weather-clean-pkg
+      namespace: ""
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "256Mi"
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+  podspec:
+    containers:
+      - name: python
+        env:
+          - name: DEST_INDEX
+            value: melbourne_sentiment_cleaned
+          - name: ELASTICSEARCH_URL
+            value: https://elasticsearch-es-http.elastic.svc.cluster.local:9200
+          - name: ELASTICSEARCH_USER
+            valueFrom:
+              secretKeyRef:
+                name: weather-clean-es-credentials
+                key: username
+          - name: ELASTICSEARCH_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: weather-clean-es-credentials
+                key: password
+          - name: ELASTICSEARCH_VERIFY_SSL
+            value: "false"
+          - name: ELASTICSEARCH_REQUEST_TIMEOUT
+            value: "300"
+          - name: SCROLL_SIZE
+            value: "200"
+          - name: BULK_CHUNK
+            value: "250"

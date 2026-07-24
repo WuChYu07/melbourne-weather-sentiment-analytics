@@ -1,0 +1,22 @@
+include:
+- specs/weather-clean-src-pack.zip
+kind: ArchiveUploadSpec
+name: weather-clean-src-archive
+
+---
+apiVersion: fission.io/v1
+kind: Package
+metadata:
+  name: weather-clean-pkg
+spec:
+  deployment:
+    checksum: {}
+  environment:
+    name: python
+    namespace: ""
+  source:
+    checksum: {}
+    type: url
+    url: archive://weather-clean-src-archive
+status:
+  buildstatus: pending

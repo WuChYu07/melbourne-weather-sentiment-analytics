@@ -1,0 +1,31 @@
+{
+  "mappings": {
+    "properties": {
+      "post_created_at": { "type": "date" },
+      "ingested_at": { "type": "date" },
+      "post_id": { "type": "keyword" },
+      "location": { "type": "keyword" },
+      "sentiment_score": { "type": "float" },
+      "weather": {
+        "properties": {
+          "temp": { "type": "float" },
+          "condition": { "type": "keyword" },
+          "rainfall": { "type": "float" },
+          "bom_observed_at": { "type": "keyword" }
+        }
+      },
+      "social_platform": { "type": "keyword" },
+      "subreddit": { "type": "keyword" },
+      "title": {
+        "type": "text",
+        "fields": { "raw": { "type": "keyword", "ignore_above": 512 } }
+      },
+      "selftext": { "type": "text" },
+      "permalink": { "type": "keyword" },
+      "url": { "type": "keyword" },
+      "author": { "type": "keyword" },
+      "score": { "type": "integer" },
+      "num_comments": { "type": "integer" }
+    }
+  }
+}

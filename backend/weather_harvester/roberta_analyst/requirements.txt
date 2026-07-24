@@ -1,0 +1,5 @@
+requests
+urllib3
+tzdata
+pytz
+elasticsearch>=8.12.0,<9

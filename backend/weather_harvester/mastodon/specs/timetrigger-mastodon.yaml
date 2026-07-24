@@ -1,0 +1,12 @@
+apiVersion: fission.io/v1
+kind: TimeTrigger
+metadata:
+  name: mastodon-harvester-hourly
+spec:
+  # Runs at HH:40 every hour, staggered behind reddit (HH:00) and bluesky
+  # (HH:20) so the shared sentiment-service is not hit concurrently.
+  cron: '40 * * * *'
+  functionref:
+    functionweights: null
+    name: mastodon-harvester-fn
+    type: name

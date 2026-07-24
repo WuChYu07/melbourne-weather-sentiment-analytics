@@ -1,0 +1,83 @@
+# FastAPI analytics API (Dockerfile under backend/).
+# COMP90024 Team 5 — ChengYuan Wu & student IDs:1733129.
+# This is YOUR separate stack (Deployment `backend` + Service `backend-service`),
+# so it does not collide with the teammate shared manifest:
+#   k8s/backend-service-deployment.yaml  (ccc-backend / ccc-backend-service in backend-app)
+#
+# Namespace: omitted here → `default`. To use backend-app instead, add under each metadata:
+#   namespace: backend-app
+# and create the same Secret name in that namespace.
+#
+# Before apply:
+#   1. docker build -t <your-registry>/ccc-backend:v1 backend && docker push ...
+#   2. Replace the `image:` line below with your pushed image.
+#   3. Create Secret (same namespace you will apply into), e.g. default:
+#        kubectl create secret generic backend-es-credentials \
+#          --from-literal=username=elastic \
+#          --from-literal=password='<paste-password>' \
+#          -n default
+#      ECK: kubectl get secret elasticsearch-es-elastic-user -n elastic -o jsonpath='{.data.elastic}' | base64 -d
+#   4. kubectl apply -f k8s/backend-deployment.yaml
+#   5. kubectl apply -f k8s/backend-service.yaml
+# Access: kubectl port-forward svc/backend-service 8080:8080 -n default
+#
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  labels:
+    app: backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      containers:
+        - name: backend
+          image: tonycywu/ccc-backend:v1
+          # IfNotPresent reuses a stale :v1 cached on the node after you `docker push`.
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          env:
+            - name: ELASTICSEARCH_URL
+              value: "https://elasticsearch-es-http.elastic.svc.cluster.local:9200"
+            - name: ELASTICSEARCH_VERIFY_SSL
+              value: "false"
+            - name: ELASTICSEARCH_REQUEST_TIMEOUT
+              value: "30"
+            - name: ELASTICSEARCH_USER
+              valueFrom:
+                secretKeyRef:
+                  name: backend-es-credentials
+                  key: username
+            - name: ELASTICSEARCH_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: backend-es-credentials
+                  key: password
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"
+              memory: "512Mi"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 30
+            timeoutSeconds: 5

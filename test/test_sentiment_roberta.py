@@ -1,0 +1,23 @@
+"""COMP90024 Team 5 — ChengYuan Wu 1733129.
+
+RoBERTa sentiment: empty input path avoids loading torch (no model download)."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+_SVC = ROOT / "backend" / "sentiment_service"
+sys.path.insert(0, str(_SVC))
+
+import sentiment_roberta  # noqa: E402
+
+
+def test_roberta_sentiment_empty_string_no_model_load():
+    s = sentiment_roberta.RobertaSentiment()
+    score, label, probs = s.score("   ")
+    assert label == "neutral"
+    assert score == 0.0
+    assert probs["neutral"] == 1.0
+    assert s._model is None

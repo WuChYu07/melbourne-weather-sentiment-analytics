@@ -1,0 +1,4 @@
+elasticsearch>=8.12.0,<9
+requests
+pytz
+tzdata

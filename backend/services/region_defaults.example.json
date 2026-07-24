@@ -1,0 +1,11 @@
+{
+  "index_map": {
+    "melbourne": "melbourne_sentiment_cleaned"
+  },
+  "shared_index": "melbourne_sentiment_cleaned",
+  "location_map": {
+    "melbourne": "Melbourne",
+    "sydney": "Sydney",
+    "brisbane": "Brisbane"
+  }
+}

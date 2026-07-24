@@ -1,0 +1,16 @@
+#COMP90024 Team 5 — ChengYuan Wu 1733129.
+# This is the service configuration for the sentiment service.
+apiVersion: v1
+kind: Service
+metadata:
+  name: sentiment-service
+  labels:
+    app: sentiment-service
+spec:
+  type: ClusterIP
+  selector:
+    app: sentiment-service
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080

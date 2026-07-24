@@ -1,0 +1,11 @@
+#COMP90024 Team 5 — ChengYuan Wu & student IDs:1733129.
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-service
+spec:
+  selector:
+    app: backend
+  ports:
+    - port: 8080
+      targetPort: 8080

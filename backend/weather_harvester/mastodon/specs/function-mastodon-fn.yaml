@@ -1,0 +1,60 @@
+apiVersion: fission.io/v1
+kind: Function
+metadata:
+  name: mastodon-harvester-fn
+spec:
+  InvokeStrategy:
+    ExecutionStrategy:
+      ExecutorType: newdeploy
+      MinScale: 1
+      MaxScale: 3
+      TargetCPUPercent: 80
+      SpecializationTimeout: 120
+    StrategyType: execution
+  environment:
+    name: python
+    namespace: ""
+  functionTimeout: 900
+  idletimeout: 900
+  package:
+    functionName: fetch_mastodon.main
+    packageref:
+      name: mastodon-harvester-pkg
+      namespace: ""
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+  podspec:
+    containers:
+      - name: python
+        env:
+          - name: SENTIMENT_SERVICE_URL
+            value: http://sentiment-service.default.svc.cluster.local
+          - name: ELASTICSEARCH_DOC_URL
+            value: https://elasticsearch-es-http.elastic.svc.cluster.local:9200/melbourne_sentiment_cleaned/_doc
+          - name: ELASTICSEARCH_BULK_URL
+            value: https://elasticsearch-es-http.elastic.svc.cluster.local:9200/melbourne_sentiment_cleaned/_bulk
+          - name: ELASTICSEARCH_USER
+            value: elastic
+          - name: ELASTICSEARCH_PASSWORD
+            value: elastic
+          - name: ELASTICSEARCH_VERIFY_SSL
+            value: "false"
+          - name: MASTODON_LIMIT
+            value: "100"
+          - name: MASTODON_INSTANCE
+            value: mstdn.social
+          - name: MASTODON_HASHTAG
+            value: melbourne
+          - name: SENTIMENT_TIMEOUT
+            value: "90"
+          - name: SENTIMENT_BATCH_SIZE
+            value: "64"
+          - name: ELASTICSEARCH_TIMEOUT
+            value: "90"
+          - name: BOM_POST_MATCH_MODE
+            value: nearest

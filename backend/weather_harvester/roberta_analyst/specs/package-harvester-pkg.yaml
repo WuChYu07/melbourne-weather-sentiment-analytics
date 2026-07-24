@@ -1,0 +1,24 @@
+#COMP90024 Team 5 — sentiment microservice (ChengYuan Wu & student IDs:1733129).
+include:
+- specs/fetch-src-pack.zip
+kind: ArchiveUploadSpec
+name: specs-fetch-src-pack-zip-fU7k
+
+---
+apiVersion: fission.io/v1
+kind: Package
+metadata:
+  name: harvester-pkg
+spec:
+  deployment:
+    checksum: {}
+  environment:
+    name: python
+    namespace: ""
+  source:
+    checksum: {}
+    type: url
+    url: archive://specs-fetch-src-pack-zip-fU7k
+status:
+  buildstatus: pending
+  lastUpdateTimestamp: "2026-05-05T07:22:02Z"

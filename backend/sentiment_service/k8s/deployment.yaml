@@ -1,0 +1,61 @@
+#COMP90024 Team 5 — ChengYuan Wu 1733129.
+# This is the deployment configuration for the sentiment service.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sentiment-service
+  labels:
+    app: sentiment-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: sentiment-service
+  template:
+    metadata:
+      labels:
+        app: sentiment-service
+    spec:
+      containers:
+        - name: sentiment-service
+          image: REPLACE_WITH_REGISTRY/sentiment-service:v1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: SENTIMENT_MODEL_NAME
+              value: "cardiffnlp/twitter-roberta-base-sentiment-latest"
+            - name: SENTIMENT_MAX_TOKENS
+              value: "512"
+            # Optional auth: uncomment + create Secret to enforce X-API-Key
+            # - name: SENTIMENT_SERVICE_TOKEN
+            #   valueFrom:
+            #     secretKeyRef:
+            #       name: sentiment-service-token
+            #       key: token
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "1Gi"
+            limits:
+              cpu: "2000m"
+              memory: "3Gi"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 10
+            timeoutSeconds: 5
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 10
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 30
+            timeoutSeconds: 5

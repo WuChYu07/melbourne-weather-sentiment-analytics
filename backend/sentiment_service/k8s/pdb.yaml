@@ -1,0 +1,13 @@
+#COMP90024 Team 5 — ChengYuan Wu 1733129.
+# This is the pod disruption budget configuration for the sentiment service.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: sentiment-service
+  labels:
+    app: sentiment-service
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: sentiment-service

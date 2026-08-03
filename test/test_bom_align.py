@@ -1,6 +1,6 @@
-"""COMP90024 Team 5 —ChengYuan Wu 1733129.
+"""ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
 
-Tests for ``roberta_analyst/bom_align.py`` (shared logic with mastodon/bluesky copies)."""
+Tests for ``roberta_analyst/bom_align.py`` (shared logic with mastodon's copy)."""
 
 from __future__ import annotations
 

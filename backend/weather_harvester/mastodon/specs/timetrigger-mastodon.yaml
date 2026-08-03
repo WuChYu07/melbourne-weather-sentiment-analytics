@@ -1,10 +1,11 @@
+# ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
 apiVersion: fission.io/v1
 kind: TimeTrigger
 metadata:
   name: mastodon-harvester-hourly
 spec:
-  # Runs at HH:40 every hour, staggered behind reddit (HH:00) and bluesky
-  # (HH:20) so the shared sentiment-service is not hit concurrently.
+  # Runs at HH:40 every hour, staggered behind reddit (HH:00) so the shared
+  # sentiment-service is not hit concurrently.
   cron: '40 * * * *'
   functionref:
     functionweights: null

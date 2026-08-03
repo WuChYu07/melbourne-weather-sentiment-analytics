@@ -1,4 +1,4 @@
-"""COMP90024 Team 5 —ChengYuan Wu 1733129.
+"""ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
 
 Tests for ``roberta_analyst/fetch.py`` document validation (no Reddit/BOM)."""
 
@@ -7,6 +7,8 @@ from __future__ import annotations
 import importlib.util
 import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 _FETCH_PATH = ROOT / "backend" / "weather_harvester" / "roberta_analyst" / "fetch.py"
@@ -81,3 +83,10 @@ def test_validate_document_for_schema_v4_bad_weather_rainfall():
     d["weather"]["rainfall"] = "lots"
     errs = reddit_fetch.validate_document_for_schema_v4(d)
     assert any("rainfall" in e for e in errs)
+
+
+def test_elasticsearch_config_raises_without_credentials(monkeypatch):
+    monkeypatch.delenv("ELASTICSEARCH_USER", raising=False)
+    monkeypatch.delenv("ELASTICSEARCH_PASSWORD", raising=False)
+    with pytest.raises(RuntimeError):
+        reddit_fetch._elasticsearch_config()

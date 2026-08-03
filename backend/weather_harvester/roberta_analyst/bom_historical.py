@@ -1,5 +1,5 @@
 """
-COMP90024 Team 5 — ChengYuan Wu & student IDs:1733129.
+ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
 Historical BOM weather fetcher (Daily Weather Observations / DWO).
 
 Why this file exists:
@@ -11,20 +11,29 @@ Why this file exists:
 URL pattern:
     http://www.bom.gov.au/climate/dwo/{YYYYMM}/text/{STATION}.{YYYYMM}.csv
 
-Default station: IDCJDW3050 = Melbourne (Olympic Park).
-Override with env var BOM_DWO_STATION_CODE (e.g. IDCJDW3033 for some other station).
-If many months return 404 for Olympic Park, try IDCJDW4033 (Laverton) or
-IDCJDW6071 (Essendon Airport) for longer backfilled daily series — Melbourne metro area.
+Multi-city support: ``CITY_PROFILES`` bundles the station code / timezone / local CSV
+cache directory / cache-filename separator that used to be forked into separate
+``bom_historical_Sydney.py`` / ``bom_historical_Brisbane.py`` copies. Call
+``resolve_city_profile("sydney")`` (or set env ``BOM_CITY=sydney``) and pass the
+result as ``profile=`` to `fetch_dwo_csv` / `build_daily_index` / the date-alignment
+helpers below. Every function's ``profile=None`` default reproduces today's Melbourne
+behaviour exactly (module-level ``DEFAULT_STATION_CODE`` / ``LOCAL_TZ`` /
+``LOCAL_CACHE_DIR``, unchanged) so existing single-city callers need no changes.
+
+Explicit env vars still win over a profile's built-in defaults, same precedence as
+before: BOM_DWO_STATION_CODE, BOM_LOCAL_TIMEZONE, BOM_DWO_CACHE_DIR.
 
 Other env vars:
     BOM_DWO_CACHE_DIR — folder containing pre-downloaded {STATION}.{YYYYMM}.csv files.
     BOM_LOCAL_TIMEZONE — IANA tz for aligning post timestamps to calendar days (default
         Australia/Melbourne). Use Australia/Sydney when matching Sydney BOM CSVs.
+    BOM_CITY — melbourne (default) | sydney | brisbane. Selects a CITY_PROFILES entry
+        for resolve_city_profile() when no explicit city is passed.
 
 Daily CSV columns we care about:
     "Date" (YYYY-MM-DD)
-    "Minimum temperature (\u00b0C)"
-    "Maximum temperature (\u00b0C)"
+    "Minimum temperature (°C)"
+    "Maximum temperature (°C)"
     "Rainfall (mm)"
 
 Output shape (compatible with bom_align.observation_row_to_weather):
@@ -43,6 +52,7 @@ import io
 import logging
 import os
 import time
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, Iterable, Optional, Tuple
@@ -68,11 +78,9 @@ BOM_USER_AGENT = os.environ.get(
     ),
 )
 BOM_DWO_BASE = "http://www.bom.gov.au/climate/dwo"
+_THIS_DIR = Path(__file__).resolve().parent
 LOCAL_CACHE_DIR = Path(
-    os.environ.get(
-        "BOM_DWO_CACHE_DIR",
-        str(Path(__file__).resolve().parent / "_bom_dwo_cache"),
-    )
+    os.environ.get("BOM_DWO_CACHE_DIR", str(_THIS_DIR / "_bom_dwo_cache"))
 )
 
 
@@ -87,26 +95,100 @@ def _bom_headers(station_code: str) -> dict:
     }
 
 
-def _local_tz():
-    """Australia/Melbourne by default; set BOM_LOCAL_TIMEZONE for Sydney or other cities."""
-    tz_name = (os.environ.get("BOM_LOCAL_TIMEZONE") or "Australia/Melbourne").strip()
+def _resolve_tzinfo(tz_name: str, fallback_name: str = "Australia/Melbourne"):
+    """Resolve an IANA tz name (zoneinfo, falling back to pytz), else fallback_name."""
     if ZoneInfo is not None:
         try:
             return ZoneInfo(tz_name)
         except Exception:
-            logger.warning("Invalid BOM_LOCAL_TIMEZONE %r; falling back to Australia/Melbourne", tz_name)
+            logger.warning("Invalid timezone %r; falling back to %s", tz_name, fallback_name)
             try:
-                return ZoneInfo("Australia/Melbourne")
+                return ZoneInfo(fallback_name)
             except Exception:
                 pass
     try:
         return pytz.timezone(tz_name)
     except Exception:
-        logger.warning("Invalid BOM_LOCAL_TIMEZONE %r; falling back to Australia/Melbourne", tz_name)
-        return pytz.timezone("Australia/Melbourne")
+        logger.warning("Invalid timezone %r; falling back to %s", tz_name, fallback_name)
+        return pytz.timezone(fallback_name)
+
+
+def _local_tz():
+    """Australia/Melbourne by default; set BOM_LOCAL_TIMEZONE for Sydney or other cities."""
+    tz_name = (os.environ.get("BOM_LOCAL_TIMEZONE") or "Australia/Melbourne").strip()
+    return _resolve_tzinfo(tz_name)
 
 
 LOCAL_TZ = _local_tz()
+
+
+@dataclass(frozen=True)
+class CityProfile:
+    """Bundles the per-city defaults that used to be forked into separate
+    bom_historical_{Sydney,Brisbane}.py files: station code, timezone, local CSV
+    cache directory, and the legacy cache-filename separator."""
+
+    name: str
+    station_code: str
+    timezone_name: str
+    cache_dir: Path
+    filename_sep: str  # "." for Melbourne's legacy cache naming, "_" for Sydney/Brisbane
+
+    def tzinfo(self):
+        return _resolve_tzinfo(self.timezone_name)
+
+
+CITY_PROFILES: Dict[str, CityProfile] = {
+    "melbourne": CityProfile(
+        name="Melbourne",
+        station_code="IDCJDW3050",
+        timezone_name="Australia/Melbourne",
+        cache_dir=_THIS_DIR / "_bom_dwo_cache",
+        filename_sep=".",
+    ),
+    "sydney": CityProfile(
+        name="Sydney",
+        station_code="Sydney",
+        timezone_name="Australia/Sydney",
+        cache_dir=_THIS_DIR.parent / "BOM_Sydney",
+        filename_sep="_",
+    ),
+    "brisbane": CityProfile(
+        name="Brisbane",
+        station_code="Brisbane",
+        timezone_name="Australia/Brisbane",
+        cache_dir=_THIS_DIR.parent / "BOM_Brisbane",
+        filename_sep="_",
+    ),
+}
+
+
+def resolve_city_profile(city: Optional[str] = None) -> CityProfile:
+    """Look up a CityProfile by slug (case-insensitive); unknown cities log a warning
+    and fall back to Melbourne. ``city`` defaults to env BOM_CITY, then "melbourne".
+
+    Explicit env vars (BOM_DWO_STATION_CODE / BOM_LOCAL_TIMEZONE / BOM_DWO_CACHE_DIR)
+    still override the resolved profile's fields, same precedence the single-city
+    module globals have always had.
+    """
+    key = (city or os.environ.get("BOM_CITY") or "melbourne").strip().lower()
+    base = CITY_PROFILES.get(key)
+    if base is None:
+        logger.warning("Unknown BOM city %r; falling back to melbourne profile", key)
+        base = CITY_PROFILES["melbourne"]
+
+    station_code = os.environ.get("BOM_DWO_STATION_CODE", "").strip() or base.station_code
+    tz_name = os.environ.get("BOM_LOCAL_TIMEZONE", "").strip() or base.timezone_name
+    cache_dir_env = os.environ.get("BOM_DWO_CACHE_DIR", "").strip()
+    cache_dir = Path(cache_dir_env) if cache_dir_env else base.cache_dir
+
+    return CityProfile(
+        name=base.name,
+        station_code=station_code,
+        timezone_name=tz_name,
+        cache_dir=cache_dir,
+        filename_sep=base.filename_sep,
+    )
 
 
 def _parse_float(s: str) -> Optional[float]:
@@ -171,8 +253,12 @@ def derive_dwo_condition(
     return "cloudy"
 
 
-def iso_datetime_to_local_date(iso_s: Optional[str]) -> Optional[str]:
-    """Parse ISO datetime (optional trailing Z) to local calendar date (BOM_LOCAL_TIMEZONE)."""
+def iso_datetime_to_local_date(iso_s: Optional[str], *, tz=None) -> Optional[str]:
+    """Parse ISO datetime (optional trailing Z) to local calendar date.
+
+    ``tz`` defaults to LOCAL_TZ (Melbourne unless BOM_LOCAL_TIMEZONE is set); pass
+    ``profile.tzinfo()`` explicitly to align against a different city's calendar day.
+    """
     if not iso_s or not isinstance(iso_s, str):
         return None
     s = iso_s.strip()
@@ -186,7 +272,7 @@ def iso_datetime_to_local_date(iso_s: Optional[str]) -> Optional[str]:
         return None
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
-    local = dt.astimezone(LOCAL_TZ)
+    local = dt.astimezone(tz or LOCAL_TZ)
     return local.date().isoformat()
 
 
@@ -204,11 +290,12 @@ def _dwo_candidate_urls(year: int, month: int, station_code: str) -> list[str]:
     ]
 
 
-def _cache_path_url(url: str, station_code: str, yyyymm: str) -> Path:
+def _cache_path_url(url: str, station_code: str, yyyymm: str, *, cache_dir: Optional[Path] = None) -> Path:
     """Unique cache filename per URL shape so different endpoints do not collide."""
+    target_dir = cache_dir or LOCAL_CACHE_DIR
     safe = url.replace(":", "_").replace("/", "_")[-120:]
-    LOCAL_CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    return LOCAL_CACHE_DIR / f"{station_code}.{yyyymm}.{safe}.csv"
+    target_dir.mkdir(parents=True, exist_ok=True)
+    return target_dir / f"{station_code}.{yyyymm}.{safe}.csv"
 
 
 def _try_fetch_url(url: str, station_code: str, yyyymm: str, timeout: float) -> Optional[str]:
@@ -242,10 +329,14 @@ def _try_fetch_url(url: str, station_code: str, yyyymm: str, timeout: float) -> 
     return None
 
 
-def _legacy_simple_cache_path(station_code: str, yyyymm: str) -> Path:
-    """Colleague / GitLab layout: place IDCJDW3050.202504.csv under BOM_DWO_CACHE_DIR."""
-    LOCAL_CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    return LOCAL_CACHE_DIR / f"{station_code}.{yyyymm}.csv"
+def _legacy_simple_cache_path(
+    station_code: str, yyyymm: str, *, cache_dir: Optional[Path] = None, sep: str = "."
+) -> Path:
+    """Colleague / GitLab layout: place e.g. IDCJDW3050.202504.csv (Melbourne, sep=".")
+    or Sydney_202504.csv (Sydney/Brisbane, sep="_") under the cache dir."""
+    target_dir = cache_dir or LOCAL_CACHE_DIR
+    target_dir.mkdir(parents=True, exist_ok=True)
+    return target_dir / f"{station_code}{sep}{yyyymm}.csv"
 
 
 def _read_csv_text(path: Path) -> str:
@@ -265,13 +356,22 @@ def fetch_dwo_csv(
     station_code: Optional[str] = None,
     use_cache: bool = True,
     timeout: float = 30.0,
+    *,
+    profile: Optional[CityProfile] = None,
 ) -> Optional[str]:
-    """Download a monthly DWO CSV, optionally cached on disk. Returns text or None if unavailable."""
-    station_code = station_code or DEFAULT_STATION_CODE
+    """Download a monthly DWO CSV, optionally cached on disk. Returns text or None if unavailable.
+
+    ``profile`` (from `resolve_city_profile`) supplies the cache directory and legacy
+    cache-filename separator for non-Melbourne cities; ``station_code`` still wins if
+    passed explicitly, matching the original single-city API.
+    """
+    station_code = station_code or (profile.station_code if profile else DEFAULT_STATION_CODE)
+    cache_dir = profile.cache_dir if profile else LOCAL_CACHE_DIR
+    sep = profile.filename_sep if profile else "."
     yyyymm = f"{year:04d}{month:02d}"
 
     if use_cache:
-        legacy = _legacy_simple_cache_path(station_code, yyyymm)
+        legacy = _legacy_simple_cache_path(station_code, yyyymm, cache_dir=cache_dir, sep=sep)
         if legacy.exists():
             logger.info("BOM DWO using local file from cache: %s", legacy.name)
             return _read_csv_text(legacy)
@@ -279,7 +379,7 @@ def fetch_dwo_csv(
     urls = _dwo_candidate_urls(year, month, station_code)
 
     for url in urls:
-        cache = _cache_path_url(url, station_code, yyyymm)
+        cache = _cache_path_url(url, station_code, yyyymm, cache_dir=cache_dir)
         if use_cache and cache.exists():
             return _read_csv_text(cache)
 
@@ -394,14 +494,16 @@ def build_daily_index(
     end_date: date,
     station_code: Optional[str] = None,
     use_cache: bool = True,
+    *,
+    profile: Optional[CityProfile] = None,
 ) -> Dict[str, dict]:
     """Download all monthly DWO CSVs covering [start_date, end_date] and merge into a date->weather dict."""
-    station_code = station_code or DEFAULT_STATION_CODE
+    station_code = station_code or (profile.station_code if profile else DEFAULT_STATION_CODE)
     daily: Dict[str, dict] = {}
     fetched_months = 0
     skipped_months = 0
     for y, m in _iter_year_months(start_date, end_date):
-        text = fetch_dwo_csv(y, m, station_code=station_code, use_cache=use_cache)
+        text = fetch_dwo_csv(y, m, station_code=station_code, use_cache=use_cache, profile=profile)
         if not text:
             skipped_months += 1
             continue
@@ -414,8 +516,12 @@ def build_daily_index(
     return daily
 
 
-def post_created_to_local_date(created_utc: float | int | str) -> Optional[str]:
-    """Convert Reddit-style created_utc to local calendar date ('YYYY-MM-DD', BOM_LOCAL_TIMEZONE)."""
+def post_created_to_local_date(created_utc: float | int | str, *, tz=None) -> Optional[str]:
+    """Convert Reddit-style created_utc to local calendar date ('YYYY-MM-DD').
+
+    ``tz`` defaults to LOCAL_TZ (Melbourne unless BOM_LOCAL_TIMEZONE is set); pass
+    ``profile.tzinfo()`` explicitly to align against a different city's calendar day.
+    """
     if created_utc is None or created_utc == "":
         return None
     try:
@@ -423,13 +529,13 @@ def post_created_to_local_date(created_utc: float | int | str) -> Optional[str]:
     except (TypeError, ValueError):
         return None
     dt_utc = datetime.fromtimestamp(ts, tz=timezone.utc)
-    dt_local = dt_utc.astimezone(LOCAL_TZ)
+    dt_local = dt_utc.astimezone(tz or LOCAL_TZ)
     return dt_local.date().isoformat()
 
 
-def daily_weather_for_post(created_utc, daily_index: Dict[str, dict]) -> Optional[dict]:
+def daily_weather_for_post(created_utc, daily_index: Dict[str, dict], *, tz=None) -> Optional[dict]:
     """Look up the daily weather for the post's local date. Returns None if missing."""
-    iso = post_created_to_local_date(created_utc)
+    iso = post_created_to_local_date(created_utc, tz=tz)
     if not iso:
         return None
     return daily_index.get(iso)
@@ -439,9 +545,11 @@ def daily_weather_for_post_with_fallback(
     created_utc,
     daily_index: Dict[str, dict],
     fallback_days: int = 1,
+    *,
+    tz=None,
 ) -> Optional[dict]:
     """Look up daily weather; if missing, try +/- N days (defaults to 1)."""
-    iso = post_created_to_local_date(created_utc)
+    iso = post_created_to_local_date(created_utc, tz=tz)
     if not iso:
         return None
     if iso in daily_index:

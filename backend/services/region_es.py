@@ -1,10 +1,12 @@
 """
-COMP90024 Team 5 — regional Elasticsearch helpers (ChengYuan Wu 1733129).
+ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
+Regional Elasticsearch helpers.
 
 Elasticsearch helpers for per-city weather/sentiment harvester indices.
 
-Separate from `services/es.py` (teammate scenarios). Designed so adding a new city
-is mostly: new harvester index name + same API path with a different `region` slug.
+Separate from `services/es.py` (a teammate's module, not included in this extract —
+see repo README). Designed so adding a new city is mostly: new harvester index name +
+same API path with a different `region` slug.
 
 Index resolution (first match wins):
   1. REGION_INDEX_MAP — JSON object (env), e.g.

@@ -1,4 +1,4 @@
-"""COMP90024 Team 5 —ChengYuan Wu 1733129.
+"""ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
 
 Mastodon ``validate_document_for_schema_v4`` (isolated import)."""
 
@@ -55,3 +55,14 @@ def test_mastodon_validate_minimal_ok():
         "num_comments": 0,
     }
     assert mf.validate_document_for_schema_v4(doc) == []
+
+
+def test_es_config_raises_without_credentials(monkeypatch):
+    mf = _load_mastodon_fetch()
+    monkeypatch.delenv("ELASTICSEARCH_USER", raising=False)
+    monkeypatch.delenv("ELASTICSEARCH_PASSWORD", raising=False)
+    try:
+        mf._es_config()
+        assert False, "expected RuntimeError"
+    except RuntimeError:
+        pass

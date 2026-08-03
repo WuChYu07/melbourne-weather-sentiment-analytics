@@ -1,5 +1,6 @@
 """
-COMP90024 Team 5 — RoBERTa scoring (member names & student IDs: team report).
+ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
+RoBERTa scoring.
 
 Same RobertaSentiment as in Test_Fetch but copied here so the service has no
 cross-package import. Update both if you change the API.

@@ -1,4 +1,4 @@
-#COMP90024 Team 5 — ChengYuan Wu 1733129.
+# ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
 # This is the service configuration for the sentiment service.
 apiVersion: v1
 kind: Service

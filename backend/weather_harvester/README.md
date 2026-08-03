@@ -11,19 +11,20 @@ the unified Elasticsearch index `melbourne_sentiment_v4`.
 
 ```
 weather_harvester/
-├── roberta_analyst/      # Reddit  (cron HH:00)
-│   ├── fetch.py          #   entrypoint  ->  fetch.main
-│   ├── bom_align.py
+├── roberta_analyst/      # Reddit realtime (cron HH:00) + historical backfill CLI
+│   ├── fetch.py                    #   realtime entrypoint  ->  fetch.main (Fission)
+│   ├── fetch_historical.py         #   offline CLI, --city melbourne|sydney|brisbane
+│   ├── bom_align.py                #   realtime BOM alignment (~72h window)
+│   ├── bom_historical.py           #   monthly DWO CSV alignment + CityProfile config
+│   ├── backfill_weather_condition.py  # one-off repair for weather.condition on old docs
 │   ├── sentiment_client.py
 │   ├── schema_v4.json
 │   ├── requirements.txt
 │   ├── build.sh
 │   └── specs/            # fission spec dir for Reddit
-├── vader_analyst/        # VADER-based sentiment variant for Reddit
-│   ├── fetch.py
-│   └── bom_align.py
 ├── mastodon/             # Mastodon (cron HH:40)
 │   ├── fetch_mastodon.py #   entrypoint  ->  fetch_mastodon.main
+│   ├── fetch_historical_mastodon.py
 │   ├── bom_align.py
 │   ├── sentiment_client.py
 │   ├── schema_v4.json
@@ -31,15 +32,25 @@ weather_harvester/
 │   ├── build.sh
 │   └── specs/
 └── weather_data_serialization/  # ES prune: delete bad weather.condition rows from melbourne_sentiment_cleaned
-    ├── migrate_clean.py  #   entrypoint  ->  migrate_clean.main
+    ├── migrate_clean.py             #   entrypoint  ->  migrate_clean.main (Fission cron)
+    ├── migrate_enrich_to_cleaned.py #   one-off: BOM-enrich + normalize into cleaned index
     ├── schema_v4.json
     ├── requirements.txt
     ├── build.sh
     └── specs/
 ```
 
-Both harvesters write the same v4 document shape so the FastAPI backend and
-Jupyter dashboard see them as a single dataset.
+Both harvesters write the same v4 document shape so downstream consumers (this repo's
+FastAPI backend) see them as a single dataset.
+
+### Supported cities (historical backfill)
+
+`fetch_historical.py` supports `--city melbourne|sydney|brisbane` (default `melbourne`,
+or set env `BOM_CITY`), which derives the subreddit, BOM station code, timezone, and
+`location` document field from `bom_historical.CITY_PROFILES`. Any of those can still be
+overridden individually (`--subreddit`, `--station-code`, `--location`) for a one-off
+city outside the three built-in profiles. This replaced what used to be separate
+`fetch_historical_Sydney.py` / `fetch_historical_Brisbane.py` copies of the same script.
 
 ## Index schema
 

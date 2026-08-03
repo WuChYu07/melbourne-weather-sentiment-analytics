@@ -1,5 +1,6 @@
 """
-COMP90024 Team 5 — Reddit data harvester (ChengYuan Wu & student IDs:1733129).
+ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
+Reddit data harvester.
 """
 from __future__ import annotations
 
@@ -311,6 +312,13 @@ def _elasticsearch_config():
         "true",
         "yes",
     )
+    user = os.environ.get("ELASTICSEARCH_USER", "").strip()
+    password = os.environ.get("ELASTICSEARCH_PASSWORD", "").strip()
+    if not user or not password:
+        raise RuntimeError(
+            "Elasticsearch credentials are not configured. Set environment variables "
+            "ELASTICSEARCH_USER and ELASTICSEARCH_PASSWORD before running fetch.py."
+        )
     return {
         "doc_url_base": os.environ.get(
             "ELASTICSEARCH_DOC_URL",
@@ -320,10 +328,7 @@ def _elasticsearch_config():
             "ELASTICSEARCH_BULK_URL",
             "https://elasticsearch-es-http.elastic.svc.cluster.local:9200/melbourne_sentiment_cleaned/_bulk",
         ),
-        "auth": (
-            os.environ.get("ELASTICSEARCH_USER", "elastic"),
-            os.environ.get("ELASTICSEARCH_PASSWORD", "elastic"),
-        ),
+        "auth": (user, password),
         "verify": verify,
         "timeout": int(os.environ.get("ELASTICSEARCH_TIMEOUT", "30")),
     }

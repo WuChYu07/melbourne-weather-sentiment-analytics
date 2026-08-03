@@ -24,8 +24,8 @@ elsewhere in the original project) is untouched and fully self-contained.
 
 ```
 weather_harvester/              # Fission (serverless) harvesters
-├── roberta_analyst/             # Reddit -> RoBERTa sentiment (cron hourly)
-├── vader_analyst/                # Reddit -> VADER sentiment (variant)
+├── roberta_analyst/             # Reddit -> RoBERTa sentiment (cron hourly; also
+│                                 #   the historical/backfill CLI, --city melbourne|sydney|brisbane)
 ├── mastodon/                    # Mastodon -> RoBERTa sentiment (cron hourly)
 └── weather_data_serialization/   # Elasticsearch index maintenance / prune job
 
@@ -33,6 +33,10 @@ sentiment_service/               # Shared RoBERTa scoring HTTP service (K8s, HPA
 services/region_es.py            # Elasticsearch query layer behind the API
 app.py                           # FastAPI backend (/regions/{region}/...)
 ```
+
+An earlier VADER-based sentiment variant (`vader_analyst/`, lexicon scoring, no HTTP
+call to `sentiment-service`) existed as a model-comparison branch and has been
+retired in favor of the centralized RoBERTa scoring path above.
 
 Each harvester fetches posts, aligns them with the nearest BOM weather
 observation, calls the shared `sentiment-service` for scoring, validates the
@@ -44,9 +48,13 @@ etc.) to the frontend.
 ## Running the tests
 
 ```bash
-pip install -r test/requirements.txt
+pip install -r test/requirements.txt -r backend/requirements.txt -r backend/sentiment_service/requirements.txt
 pytest test/
 ```
+
+(`test/requirements.txt` only has `pytest`/`httpx`; the suite also imports `backend.app`
+and `backend.sentiment_service` modules directly, which pull in `fastapi`,
+`elasticsearch`, and `transformers`/`torch`.)
 
 Tests are split by module: harvester document-validation tests load each
 `fetch*.py` directly (isolated import, no live network/ES needed),

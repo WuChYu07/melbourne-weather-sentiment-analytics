@@ -1,4 +1,4 @@
-#COMP90024 Team 5 — sentiment microservice (ChengYuan Wu & student IDs:1733129).
+# ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
 include:
 - specs/fetch-src-pack.zip
 kind: ArchiveUploadSpec

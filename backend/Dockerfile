@@ -1,4 +1,4 @@
-#COMP90024 Team 5 — ChengYuan Wu & student IDs:1733129.
+# ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
 FROM python:3.11-slim
 
 WORKDIR /app

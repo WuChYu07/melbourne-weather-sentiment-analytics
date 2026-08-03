@@ -1,7 +1,7 @@
 # Sentiment Service (Cluster-side, shared by all harvesters)
 
 A small HTTP service that runs the `cardiffnlp/twitter-roberta-base-sentiment-latest`
-model. Each harvester (Reddit, Bluesky, …) calls it via HTTP, so:
+model. Each harvester (Reddit, Mastodon) calls it via HTTP, so:
 
 - The model is loaded **once** in the cluster (low memory & cold-start cost overall).
 - Every harvester team uses the **same** scoring contract.

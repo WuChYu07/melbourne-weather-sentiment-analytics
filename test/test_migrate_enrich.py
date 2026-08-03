@@ -1,4 +1,4 @@
-"""COMP90024 Team 5 — ChengYuan Wu 1733129.
+"""ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
 
 Tests for ``migrate_enrich_to_cleaned.py`` helpers (no Elasticsearch)."""
 

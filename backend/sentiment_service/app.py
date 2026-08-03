@@ -1,5 +1,5 @@
 """
-COMP90024 Team 5 — sentiment microservice (member names & student IDs: team report).
+ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
 
 FastAPI HTTP API for RoBERTa sentiment scoring.
 """

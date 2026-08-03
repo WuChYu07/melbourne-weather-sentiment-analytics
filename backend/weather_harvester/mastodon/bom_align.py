@@ -1,5 +1,5 @@
 """
-COMP90024 Team 5 — data harvester for Mastodon (ChengYuan Wu & student IDs:1733129).
+ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
 Align Reddit post times with BOM observation time series.
 
 The IDV60901 JSON feed returns multiple observations in one response

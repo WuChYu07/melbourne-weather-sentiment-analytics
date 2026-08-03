@@ -1,4 +1,4 @@
-"""COMP90024 Team 5 —ChengYuan Wu 1733129."""
+"""ChengYuan Wu — COMP90024 individual extract (student ID 1733129)."""
 
 import sys
 from pathlib import Path
@@ -31,3 +31,10 @@ import migrate_clean  # noqa: E402
 )
 def test_should_exclude_document(source, expect_exclude):
     assert migrate_clean.should_exclude_document(source) is expect_exclude
+
+
+def test_elasticsearch_client_raises_without_credentials(monkeypatch):
+    monkeypatch.delenv("ELASTICSEARCH_USER", raising=False)
+    monkeypatch.delenv("ELASTICSEARCH_PASSWORD", raising=False)
+    with pytest.raises(RuntimeError):
+        migrate_clean.elasticsearch_client()

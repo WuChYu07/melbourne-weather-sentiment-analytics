@@ -1,6 +1,6 @@
 """
-COMP90024 Team 5 — weather_data_serialization / Fission prune job.
-Member names & student IDs: ChengYuan Wu & student IDs:1733129.
+ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
+weather_data_serialization / Fission prune job.
 
 Scan the cleaned Elasticsearch index and delete documents that fail the same
 rules as before (unusable weather.condition): missing / non-string ``weather``,
@@ -15,9 +15,9 @@ Deploy (Fission): package zip must include *.py, schema_v4.json, requirements.tx
   fission spec apply --specdir specs/
 
 Environment:
-  ELASTICSEARCH_URL, ELASTICSEARCH_USER, ELASTICSEARCH_PASSWORD.
-  On Kubernetes / Fission, inject credentials from a Secret (see ``specs/es-secret.example.yaml``);
-  for local dev only, unset user/password still defaults to elastic/elastic like other harvesters.
+  ELASTICSEARCH_URL, ELASTICSEARCH_USER, ELASTICSEARCH_PASSWORD — required, no default;
+  the script raises RuntimeError at startup if either is unset (see
+  ``specs/es-secret.example.yaml`` for injecting them as a Kubernetes/Fission Secret).
   ELASTICSEARCH_VERIFY_SSL — default false
   DEST_INDEX — cleaned index to scan and delete from (default melbourne_sentiment_cleaned)
   SCROLL_SIZE — default 200
@@ -59,8 +59,10 @@ def default_elasticsearch_url() -> str:
 
 def elasticsearch_client() -> Elasticsearch:
     verify = _truthy("ELASTICSEARCH_VERIFY_SSL")
-    user = (os.environ.get("ELASTICSEARCH_USER") or "elastic").strip()
-    password = (os.environ.get("ELASTICSEARCH_PASSWORD") or "elastic").strip()
+    user = (os.environ.get("ELASTICSEARCH_USER") or "").strip()
+    password = (os.environ.get("ELASTICSEARCH_PASSWORD") or "").strip()
+    if not user or not password:
+        raise RuntimeError("Set ELASTICSEARCH_USER and ELASTICSEARCH_PASSWORD")
 
     timeout = float(os.environ.get("ELASTICSEARCH_REQUEST_TIMEOUT", "120"))
     return Elasticsearch(

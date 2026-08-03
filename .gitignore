@@ -9,3 +9,6 @@ backend/local.env
 
 # Never commit real Elasticsearch credentials
 backend/services/region_defaults.json
+
+# Local interview-prep notes (architecture/walkthrough/review docs), not part of the project
+/docs/

@@ -1,5 +1,5 @@
 """
-COMP90024 Team 5 — data harvester for Mastodon (ChengYuan Wu & student IDs:1733129).
+ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
 One-off historical harvester for Mastodon (run locally).
 
 Pipeline (per run):
@@ -232,15 +232,19 @@ def _validate_doc(doc: dict) -> list[str]:
 
 def _elasticsearch_config():
     verify = os.environ.get("ELASTICSEARCH_VERIFY_SSL", "false").lower() in ("1", "true", "yes")
+    user = os.environ.get("ELASTICSEARCH_USER", "").strip()
+    password = os.environ.get("ELASTICSEARCH_PASSWORD", "").strip()
+    if not user or not password:
+        raise RuntimeError(
+            "Elasticsearch credentials are not configured. Set environment variables "
+            "ELASTICSEARCH_USER and ELASTICSEARCH_PASSWORD before running fetch_historical_mastodon.py."
+        )
     return {
         "doc_url_base": os.environ.get(
             "ELASTICSEARCH_DOC_URL",
             "https://localhost:9200/melbourne_sentiment_cleaned/_doc",
         ).rstrip("/"),
-        "auth": (
-            os.environ.get("ELASTICSEARCH_USER", "elastic"),
-            os.environ.get("ELASTICSEARCH_PASSWORD", "elastic"),
-        ),
+        "auth": (user, password),
         "verify": verify,
         "timeout": int(os.environ.get("ELASTICSEARCH_TIMEOUT", "30")),
     }

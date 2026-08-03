@@ -1,6 +1,13 @@
 """
-COMP90024 Team 5 — ChengYuan Wu & student IDs:1733129.
+ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
 One-off historical harvester (run locally, not via Fission).
+
+Multi-city: pass --city melbourne|sydney|brisbane (default melbourne, or env BOM_CITY)
+to pick a bom_historical.CITY_PROFILES entry — subreddit, BOM station code, timezone,
+local CSV cache dir, and the "location" field written to each document all derive from
+it. This replaces what used to be separate fetch_historical_Sydney.py /
+fetch_historical_Brisbane.py copies of this file; override --subreddit / --station-code
+/ --location individually if you need a one-off city outside the three built-in profiles.
 
 Pipeline (per run):
 1. Fetch Reddit posts:
@@ -14,7 +21,7 @@ Pullpush tuning (env or CLI):
     PULLPUSH_BACKOFF_MAX default 60 (max sleep between retries)
 2. Determine the date range of those posts.
 3. Download BOM DWO monthly CSVs for each (year, month) covering that range.
-4. Daily-align each post to the BOM observation of that date (Melbourne local).
+4. Daily-align each post to the BOM observation of that date (local to --city).
 5. Score sentiment via the cluster sentiment-service.
 6. Validate against schema_v4 (same as fetch.py).
 7. Index into Elasticsearch melbourne_sentiment_cleaned with post_id = "reddit_hist:<id>"
@@ -31,7 +38,7 @@ Run locally (you must port-forward the cluster services first):
     export ELASTICSEARCH_PASSWORD=<password>
     export ELASTICSEARCH_VERIFY_SSL=false
 
-    python Test_Fetch/fetch_historical.py
+    python roberta_analyst/fetch_historical.py --city sydney
 """
 
 from __future__ import annotations
@@ -59,10 +66,11 @@ DEFAULT_PULLPUSH_BACKOFF_MAX = float(os.environ.get("PULLPUSH_BACKOFF_MAX", "60"
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 from bom_historical import (
-    DEFAULT_STATION_CODE,
+    CityProfile,
     build_daily_index,
     daily_weather_for_post_with_fallback,
     post_created_to_local_date,
+    resolve_city_profile,
 )
 from sentiment_client import SentimentClient
 
@@ -72,7 +80,6 @@ DEFAULT_SENTIMENT_MODEL = "cardiffnlp/twitter-roberta-base-sentiment-latest"
 SENTIMENT_LABELS = ("negative", "neutral", "positive")
 
 POST_ID_PREFIX = os.environ.get("HIST_POST_ID_PREFIX", "reddit_hist:")
-DEFAULT_SUBREDDIT = os.environ.get("REDDIT_SUBREDDIT", "melbourne")
 DEFAULT_USER_AGENT = os.environ.get(
     "REDDIT_USER_AGENT", "Mozilla/5.0 (Unimelb CCC Assignment - historical)"
 )
@@ -186,6 +193,7 @@ def fetch_pullpush_submissions(
     user_agent: str,
     max_total: int,
     since_epoch: Optional[float] = None,
+    until_epoch: Optional[float] = None,
     page_size: int = 100,
     sleep_seconds: float = 1.0,
     base_url: str = PULLPUSH_BASE_URL,
@@ -200,7 +208,7 @@ def fetch_pullpush_submissions(
     """
     posts: list[dict] = []
     headers = {"User-Agent": user_agent}
-    before: Optional[int] = None
+    before: Optional[int] = int(until_epoch) if until_epoch else None
     consecutive_empty = 0
 
     while len(posts) < max_total:
@@ -296,6 +304,7 @@ def collect_reddit_history(
     use_pullpush: bool = True,
     pullpush_max: int = 3000,
     since_epoch: Optional[float] = None,
+    until_epoch: Optional[float] = None,
     pullpush_request_timeout: float = DEFAULT_PULLPUSH_TIMEOUT,
     pullpush_max_retries: int = DEFAULT_PULLPUSH_RETRIES,
 ) -> list[dict]:
@@ -315,22 +324,28 @@ def collect_reddit_history(
                 pid = p.get("id")
                 if not pid:
                     continue
-                if since_epoch is not None and float(p.get("created_utc") or 0) < since_epoch:
+                created = float(p.get("created_utc") or 0)
+                if since_epoch is not None and created < since_epoch:
+                    continue
+                if until_epoch is not None and created > until_epoch:
                     continue
                 if pid not in by_id:
                     by_id[pid] = p
             logger.info("  ... unique cumulative posts: %d", len(by_id))
 
     if use_pullpush:
-        logger.info("Pullpush: subreddit=r/%s max=%d since=%s",
+        logger.info("Pullpush: subreddit=r/%s max=%d since=%s until=%s",
                     subreddit, pullpush_max,
                     datetime.fromtimestamp(since_epoch, tz=timezone.utc).isoformat()
-                    if since_epoch else "unlimited")
+                    if since_epoch else "unlimited",
+                    datetime.fromtimestamp(until_epoch, tz=timezone.utc).isoformat()
+                    if until_epoch else "unlimited")
         pp = fetch_pullpush_submissions(
             subreddit=subreddit,
             user_agent=user_agent,
             max_total=pullpush_max,
             since_epoch=since_epoch,
+            until_epoch=until_epoch,
             request_timeout=pullpush_request_timeout,
             max_retries_per_page=pullpush_max_retries,
         )
@@ -349,11 +364,11 @@ def collect_reddit_history(
     return posts
 
 
-def date_range_of_posts(posts: list[dict]) -> Optional[tuple[date, date]]:
-    """Compute (min, max) Melbourne-local date among posts. None if no usable posts."""
+def date_range_of_posts(posts: list[dict], *, tz=None) -> Optional[tuple[date, date]]:
+    """Compute (min, max) local date among posts (tz defaults to Melbourne). None if no usable posts."""
     iso_dates: list[str] = []
     for p in posts:
-        iso = post_created_to_local_date(p.get("created_utc"))
+        iso = post_created_to_local_date(p.get("created_utc"), tz=tz)
         if iso:
             iso_dates.append(iso)
     if not iso_dates:
@@ -401,15 +416,19 @@ def _validate_doc(doc: dict) -> list[str]:
 
 def _elasticsearch_config():
     verify = os.environ.get("ELASTICSEARCH_VERIFY_SSL", "false").lower() in ("1", "true", "yes")
+    user = os.environ.get("ELASTICSEARCH_USER", "").strip()
+    password = os.environ.get("ELASTICSEARCH_PASSWORD", "").strip()
+    if not user or not password:
+        raise RuntimeError(
+            "Elasticsearch credentials are not configured. Set environment variables "
+            "ELASTICSEARCH_USER and ELASTICSEARCH_PASSWORD before running fetch_historical.py."
+        )
     return {
         "doc_url_base": os.environ.get(
             "ELASTICSEARCH_DOC_URL",
             "https://localhost:9200/melbourne_sentiment_cleaned/_doc",
         ).rstrip("/"),
-        "auth": (
-            os.environ.get("ELASTICSEARCH_USER", "elastic"),
-            os.environ.get("ELASTICSEARCH_PASSWORD", "elastic"),
-        ),
+        "auth": (user, password),
         "verify": verify,
         "timeout": int(os.environ.get("ELASTICSEARCH_TIMEOUT", "30")),
     }
@@ -442,7 +461,10 @@ def build_documents(
     daily_index: dict,
     sentiment_client: SentimentClient,
     sentiment_model_name: str,
+    location: str,
     fallback_days: int = 1,
+    *,
+    tz=None,
 ) -> list[dict]:
     documents: list[dict] = []
     skipped_no_weather = 0
@@ -451,7 +473,7 @@ def build_documents(
     for p in posts:
         created = p.get("created_utc")
         weather = daily_weather_for_post_with_fallback(
-            created, daily_index, fallback_days=fallback_days
+            created, daily_index, fallback_days=fallback_days, tz=tz
         )
         if weather is None:
             skipped_no_weather += 1
@@ -488,7 +510,7 @@ def build_documents(
             "post_created_at": post_created_at,
             "ingested_at": ingested_at,
             "post_id": f"{POST_ID_PREFIX}{p.get('id')}",
-            "location": "Melbourne",
+            "location": location,
             "sentiment_score": float(score),
             "sentiment_label": label if label in SENTIMENT_LABELS else "neutral",
             "sentiment_model": sentiment_model_name,
@@ -523,11 +545,25 @@ def build_documents(
 
 
 def parse_args():
+    # --city only picks CLI *defaults* (subreddit/station-code/location/output filename);
+    # --subreddit / --station-code / --location can still be overridden individually for
+    # a one-off city outside the three built-in profiles.
+    pre = argparse.ArgumentParser(add_help=False)
+    pre.add_argument("--city", default=os.environ.get("BOM_CITY", "melbourne"))
+    pre_args, _ = pre.parse_known_args()
+    profile: CityProfile = resolve_city_profile(pre_args.city)
+    default_subreddit = os.environ.get("REDDIT_SUBREDDIT", profile.name.lower())
+
     p = argparse.ArgumentParser(description="Backfill historical Reddit + BOM into Elasticsearch")
-    p.add_argument("--subreddit", default=DEFAULT_SUBREDDIT)
+    p.add_argument("--city", default=pre_args.city,
+                    help="melbourne (default) | sydney | brisbane — selects subreddit/"
+                         "station-code/location/timezone defaults below")
+    p.add_argument("--subreddit", default=default_subreddit)
+    p.add_argument("--location", default=profile.name,
+                    help="Value written to each document's 'location' field")
     p.add_argument("--user-agent", default=DEFAULT_USER_AGENT)
-    p.add_argument("--station-code", default=DEFAULT_STATION_CODE,
-                   help="BOM DWO station code, e.g. IDCJDW3050 (Melbourne Olympic Park)")
+    p.add_argument("--station-code", default=profile.station_code,
+                   help="BOM DWO station code (default derived from --city)")
     p.add_argument("--fallback-days", type=int, default=1,
                    help="If a post's date has no BOM data, try +/- N days")
     p.add_argument("--save-local", action="store_true",
@@ -546,6 +582,9 @@ def parse_args():
     p.add_argument("--since", default=None,
                    help="Only keep posts created on/after this date, YYYY-MM-DD "
                         "(e.g. --since 2023-05-01)")
+    p.add_argument("--until", default=None,
+                   help="Only keep posts created on/before this date, YYYY-MM-DD "
+                        "(e.g. --until 2023-05-02)")
     p.add_argument("--pullpush-timeout", type=float, default=DEFAULT_PULLPUSH_TIMEOUT,
                    help="HTTP read timeout (seconds) per Pullpush request")
     p.add_argument("--pullpush-retries", type=int, default=DEFAULT_PULLPUSH_RETRIES,
@@ -556,8 +595,12 @@ def parse_args():
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     args = parse_args()
+    profile = resolve_city_profile(args.city)
 
-    logger.info("Subreddit: r/%s | BOM station: %s", args.subreddit, args.station_code)
+    logger.info(
+        "City: %s | Subreddit: r/%s | BOM station: %s | Location: %s",
+        args.city, args.subreddit, args.station_code, args.location,
+    )
 
     since_epoch: Optional[float] = None
     if args.since:
@@ -569,6 +612,16 @@ def main():
             logger.error("--since must be YYYY-MM-DD, got %r", args.since)
             return 1
 
+    until_epoch: Optional[float] = None
+    if args.until:
+        try:
+            until_dt = datetime.strptime(args.until, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+            until_epoch = until_dt.timestamp()
+            logger.info("Filtering posts created on/before %s (epoch=%d)", args.until, int(until_epoch))
+        except ValueError:
+            logger.error("--until must be YYYY-MM-DD, got %r", args.until)
+            return 1
+
     posts = collect_reddit_history(
         args.subreddit,
         args.user_agent,
@@ -576,6 +629,7 @@ def main():
         use_pullpush=not args.no_pullpush,
         pullpush_max=args.pullpush_max,
         since_epoch=since_epoch,
+        until_epoch=until_epoch,
         pullpush_request_timeout=args.pullpush_timeout,
         pullpush_max_retries=args.pullpush_retries,
     )
@@ -584,14 +638,15 @@ def main():
         posts = posts[-args.max_posts:]
         logger.info("Trimmed to most-recent %d", len(posts))
 
-    rng = date_range_of_posts(posts)
+    tz = profile.tzinfo()
+    rng = date_range_of_posts(posts, tz=tz)
     if rng is None:
         logger.error("No usable posts; aborting")
         return 1
     start, end = rng
-    logger.info("Post date range (Melbourne local): %s ... %s", start, end)
+    logger.info("Post date range (%s local): %s ... %s", profile.name, start, end)
 
-    daily_index = build_daily_index(start, end, station_code=args.station_code)
+    daily_index = build_daily_index(start, end, station_code=args.station_code, profile=profile)
     if not daily_index:
         logger.error("No BOM daily data could be downloaded for %s..%s; aborting", start, end)
         return 2
@@ -609,8 +664,8 @@ def main():
     logger.info("Sentiment model: %s", sentiment_model_name)
 
     docs = build_documents(
-        posts, daily_index, sentiment_client, sentiment_model_name,
-        fallback_days=args.fallback_days,
+        posts, daily_index, sentiment_client, sentiment_model_name, args.location,
+        fallback_days=args.fallback_days, tz=tz,
     )
     if not docs:
         logger.warning("No documents to index")
@@ -627,7 +682,8 @@ def main():
         return 3
 
     if args.save_local:
-        out = Path(__file__).resolve().parent / "output" / "documents_historical.json"
+        suffix = "" if args.city.lower() == "melbourne" else f"_{args.city}"
+        out = Path(__file__).resolve().parent / "output" / f"documents_historical{suffix}.json"
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(docs, ensure_ascii=False, indent=2), encoding="utf-8")
         logger.info("Saved local copy: %s", out)

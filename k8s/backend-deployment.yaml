@@ -1,8 +1,6 @@
 # FastAPI analytics API (Dockerfile under backend/).
-# COMP90024 Team 5 — ChengYuan Wu & student IDs:1733129.
-# This is YOUR separate stack (Deployment `backend` + Service `backend-service`),
-# so it does not collide with the teammate shared manifest:
-#   k8s/backend-service-deployment.yaml  (ccc-backend / ccc-backend-service in backend-app)
+# ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
+# Deployment `backend` + Service `backend-service`.
 #
 # Namespace: omitted here → `default`. To use backend-app instead, add under each metadata:
 #   namespace: backend-app

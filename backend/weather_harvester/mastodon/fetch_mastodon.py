@@ -1,5 +1,5 @@
 """
-COMP90024 Team 5 — data harvester for Mastodon (ChengYuan Wu & student IDs:1733129).
+ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
 Mastodon harvester (Melbourne hashtag) -> Roberta sentiment-service -> Elasticsearch.
 
 Output schema is the unified v4 schema (same as Reddit / Bluesky), so all
@@ -369,6 +369,13 @@ def save_documents_local(documents: list[dict], path: Path | None = None) -> Pat
 def _es_config() -> dict:
     """Read Elasticsearch creds from env. Defaults assume in-cluster ECK."""
     verify = os.environ.get("ELASTICSEARCH_VERIFY_SSL", "false").lower() in ("1", "true", "yes")
+    user = os.environ.get("ELASTICSEARCH_USER", "").strip()
+    password = os.environ.get("ELASTICSEARCH_PASSWORD", "").strip()
+    if not user or not password:
+        raise RuntimeError(
+            "Elasticsearch credentials are not configured. Set environment variables "
+            "ELASTICSEARCH_USER and ELASTICSEARCH_PASSWORD before running fetch_mastodon.py."
+        )
     return {
         "doc_url_base": os.environ.get(
             "ELASTICSEARCH_DOC_URL",
@@ -378,10 +385,7 @@ def _es_config() -> dict:
             "ELASTICSEARCH_BULK_URL",
             "https://elasticsearch-es-http.elastic.svc.cluster.local:9200/melbourne_sentiment_cleaned/_bulk",
         ),
-        "auth": (
-            os.environ.get("ELASTICSEARCH_USER", "elastic"),
-            os.environ.get("ELASTICSEARCH_PASSWORD", "elastic"),
-        ),
+        "auth": (user, password),
         "verify": verify,
         "timeout": int(os.environ.get("ELASTICSEARCH_TIMEOUT", "30")),
     }

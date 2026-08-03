@@ -63,3 +63,68 @@ def test_sentiment_counts_overall(mock_search, region_es_credentials):
         {"sentiment_label": "positive", "count": 2},
         {"sentiment_label": "neutral", "count": 1},
     ]
+
+
+@patch.object(region_es, "search")
+def test_sentiment_by_day(mock_search, region_es_credentials):
+    mock_search.return_value = {
+        "aggregations": {
+            "by_day": {
+                "buckets": [
+                    {"key_as_string": "2025-01-01", "doc_count": 3, "avg_score": {"value": 0.2}},
+                    {"key_as_string": "2025-01-02", "doc_count": 1, "avg_score": {"value": -0.1}},
+                ]
+            }
+        }
+    }
+    rows = region_es.sentiment_by_day("melbourne")
+    assert rows == [
+        {"date": "2025-01-01", "count": 3, "avg_sentiment_score": 0.2},
+        {"date": "2025-01-02", "count": 1, "avg_sentiment_score": -0.1},
+    ]
+    body = mock_search.call_args[0][1]
+    assert body["aggs"]["by_day"]["date_histogram"]["field"] == "post_created_at"
+    assert body["aggs"]["by_day"]["date_histogram"]["calendar_interval"] == "day"
+
+
+class TestPearson:
+    def test_perfect_positive_correlation(self):
+        assert region_es._pearson([1, 2, 3, 4], [2, 4, 6, 8]) == pytest.approx(1.0)
+
+    def test_perfect_negative_correlation(self):
+        assert region_es._pearson([1, 2, 3, 4], [8, 6, 4, 2]) == pytest.approx(-1.0)
+
+    def test_no_variance_is_undefined(self):
+        assert region_es._pearson([1, 1, 1], [1, 2, 3]) is None
+
+    def test_fewer_than_two_points(self):
+        assert region_es._pearson([1.0], [2.0]) is None
+        assert region_es._pearson([], []) is None
+
+    def test_mismatched_lengths(self):
+        assert region_es._pearson([1, 2, 3], [1, 2]) is None
+
+
+def test_weather_sentiment_correlation_invalid_field(region_es_credentials):
+    with pytest.raises(ValueError, match="weather_field"):
+        region_es.weather_sentiment_correlation("melbourne", weather_field="humidity")
+
+
+@patch.object(region_es, "iter_posts_batches")
+def test_weather_sentiment_correlation_computes_over_batches(mock_iter, region_es_credentials):
+    mock_iter.return_value = iter(
+        [
+            [
+                {"weather": {"temp": 10.0}, "sentiment_score": -0.5},
+                {"weather": {"temp": 30.0}, "sentiment_score": 0.5},
+            ],
+            [
+                {"weather": {"temp": None}, "sentiment_score": 0.1},  # skipped: null weather field
+                {"weather": {"temp": 20.0}, "sentiment_score": None},  # skipped: null sentiment
+            ],
+        ]
+    )
+    out = region_es.weather_sentiment_correlation("melbourne", weather_field="temp")
+    assert out["weather_field"] == "temp"
+    assert out["n"] == 2
+    assert out["correlation"] == pytest.approx(1.0)

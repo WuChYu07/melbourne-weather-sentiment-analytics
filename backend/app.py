@@ -249,6 +249,36 @@ def region_sentiment_by_weather(region: str):
     return _region_ok(region_es.avg_sentiment_by_weather_condition, region)
 
 
+@app.get("/regions/{region}/sentiment/by_day", tags=["regions"])
+def region_sentiment_by_day(region: str, social_platform: str | None = None):
+    """Daily time series: post count + average sentiment_score per calendar day."""
+    return _region_ok(region_es.sentiment_by_day, region, social_platform=social_platform)
+
+
+@app.get("/regions/{region}/sentiment/weather_correlation", tags=["regions"])
+def region_weather_correlation(
+    region: str,
+    field: str = Query("temp", description="weather field to correlate against sentiment_score"),
+    social_platform: str | None = None,
+):
+    """Pearson correlation between a numeric weather field (temp/rainfall) and sentiment_score.
+
+    Client-side computed (see ``region_es.weather_sentiment_correlation`` docstring for
+    why) — bounded by an internal document-scan cap, intended for exploratory use.
+    """
+    if field not in region_es.WEATHER_CORRELATION_FIELDS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"field must be one of {region_es.WEATHER_CORRELATION_FIELDS}, got {field!r}",
+        )
+    return _region_ok(
+        region_es.weather_sentiment_correlation,
+        region,
+        weather_field=field,
+        social_platform=social_platform,
+    )
+
+
 # --- Backward-compatible aliases (Melbourne); prefer `/regions/melbourne/...` in new code ---
 @app.get("/melbourne/posts", deprecated=True, tags=["regions"])
 def melbourne_posts(

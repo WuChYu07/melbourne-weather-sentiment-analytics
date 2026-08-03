@@ -43,7 +43,14 @@ observation, calls the shared `sentiment-service` for scoring, validates the
 result against a shared v4 document schema, and bulk-indexes into
 Elasticsearch. The FastAPI backend then serves per-region posts and sentiment
 aggregations (`/regions/{region}/posts`, `/regions/{region}/sentiment/overall`,
+`/regions/{region}/sentiment/by_day`, `/regions/{region}/sentiment/weather_correlation`,
 etc.) to the frontend.
+
+> The Elasticsearch cluster this project originally ran against was hosted on
+> university-provided cloud infrastructure (MRC) for the COMP90024 assignment and is no
+> longer available, so there's no live/shared instance to point this repo at — see
+> **Local development with sample data** below for a way to run everything against a
+> throwaway local cluster instead.
 
 ## Running the tests
 
@@ -61,6 +68,46 @@ Tests are split by module: harvester document-validation tests load each
 `test_region_es*.py` / `test_backend_regions.py` cover the FastAPI regions API
 with `region_es` mocked, and `test_migrate_*` / `test_sentiment_*` cover the
 index-maintenance job and RoBERTa scoring client.
+
+## Local development with sample data
+
+There's no live Elasticsearch cluster this repo can point at (see note above), so this
+spins up a throwaway local one via Docker and fills it with **synthetic** weather +
+sentiment documents — enough to run the full API and see real (if fake) numbers out of
+`/regions/{region}/sentiment/*`, including the two aggregate-analysis endpoints.
+
+```bash
+docker compose up -d          # single-node ES, security disabled, localhost:9200
+
+# both commands below need ELASTICSEARCH_URL set explicitly: this local compose
+# cluster serves plain HTTP, but the code's built-in default is https://localhost:9200
+export ELASTICSEARCH_URL=http://localhost:9200
+export ELASTICSEARCH_USER=elastic        # any non-empty value works; security is disabled
+export ELASTICSEARCH_PASSWORD=devlocal
+
+python scripts/seed_local_es.py --recreate --days 90   # ~90 days x 3 cities of fake data
+
+cd backend && python app.py    # http://127.0.0.1:8080
+```
+
+Then, e.g.:
+
+```bash
+curl 'http://127.0.0.1:8080/regions/melbourne/sentiment/by_day'
+curl 'http://127.0.0.1:8080/regions/melbourne/sentiment/weather_correlation?field=temp'
+curl 'http://127.0.0.1:8080/regions/melbourne/sentiment/weather_correlation?field=rainfall'
+```
+
+`scripts/seed_local_es.py` bakes in a **mild, documented** weather→sentiment signal
+(rainy days skew slightly negative, warmer days skew slightly positive, both plus
+noise) so `weather_correlation` returns a plausible non-zero number instead of pure
+noise — see the script's docstring. This is synthetic data for local development/demo
+only, not a claim about real sentiment/weather relationships.
+
+`schema_v4.json` sets `refresh_interval: 5s`, so documents indexed by the seed script
+may not appear in query results for a few seconds afterward (Elasticsearch's normal
+near-real-time search behavior — not a bug) — if you seed and immediately query and get
+zero results, wait a moment and retry.
 
 ## Deploying
 

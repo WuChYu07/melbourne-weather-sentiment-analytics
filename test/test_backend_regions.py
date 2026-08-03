@@ -35,3 +35,34 @@ def test_region_sentiment_overall(mock_agg):
 def test_region_posts_size_above_cap_returns_422():
     r = client.get(f"/regions/melbourne/posts?size={region_es.MAX_POSTS_BATCH + 1}")
     assert r.status_code == 422
+
+
+@patch("backend.app.region_es.sentiment_by_day")
+def test_region_sentiment_by_day(mock_agg):
+    mock_agg.return_value = [{"date": "2025-01-01", "count": 2, "avg_sentiment_score": 0.3}]
+    r = client.get("/regions/melbourne/sentiment/by_day")
+    assert r.status_code == 200
+    assert r.json()[0]["date"] == "2025-01-01"
+
+
+@patch("backend.app.region_es.weather_sentiment_correlation")
+def test_region_weather_correlation(mock_corr):
+    mock_corr.return_value = {
+        "weather_field": "temp",
+        "n": 42,
+        "scanned": 50,
+        "correlation": 0.37,
+        "note": "...",
+    }
+    r = client.get("/regions/melbourne/sentiment/weather_correlation?field=temp")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["correlation"] == 0.37
+    mock_corr.assert_called_once_with(
+        "melbourne", weather_field="temp", social_platform=None
+    )
+
+
+def test_region_weather_correlation_invalid_field_returns_400():
+    r = client.get("/regions/melbourne/sentiment/weather_correlation?field=humidity")
+    assert r.status_code == 400

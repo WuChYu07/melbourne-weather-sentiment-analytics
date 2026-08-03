@@ -430,3 +430,106 @@ def avg_sentiment_by_weather_condition(
         }
         for b in buckets
     ]
+
+
+def sentiment_by_day(
+    region_slug: str, social_platform: str | None = None
+) -> list[dict[str, Any]]:
+    """Daily time series: post count + average sentiment_score per calendar day."""
+    extra: list[dict] = []
+    if social_platform and social_platform.strip():
+        extra.append({"term": {"social_platform": social_platform.strip()}})
+
+    body = {
+        "size": 0,
+        "query": _build_query(region_slug, extra),
+        "aggs": {
+            "by_day": {
+                "date_histogram": {"field": "post_created_at", "calendar_interval": "day"},
+                "aggs": {"avg_score": {"avg": {"field": "sentiment_score"}}},
+            }
+        },
+    }
+    res = search(region_slug, body)
+    buckets = res["aggregations"]["by_day"]["buckets"]
+    return [
+        {
+            "date": b["key_as_string"],
+            "count": b["doc_count"],
+            "avg_sentiment_score": b["avg_score"]["value"],
+        }
+        for b in buckets
+    ]
+
+
+WEATHER_CORRELATION_FIELDS = ("temp", "rainfall")
+
+
+def _pearson(xs: list[float], ys: list[float]) -> float | None:
+    """Pearson correlation coefficient, pure Python (no numpy/scipy dependency).
+
+    Returns None if fewer than 2 points or either series has zero variance
+    (correlation is undefined, not zero, in that case).
+    """
+    n = len(xs)
+    if n < 2 or n != len(ys):
+        return None
+    mean_x = sum(xs) / n
+    mean_y = sum(ys) / n
+    cov = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys))
+    var_x = sum((x - mean_x) ** 2 for x in xs)
+    var_y = sum((y - mean_y) ** 2 for y in ys)
+    denom = (var_x * var_y) ** 0.5
+    if denom == 0:
+        return None
+    return cov / denom
+
+
+def weather_sentiment_correlation(
+    region_slug: str,
+    weather_field: str = "temp",
+    social_platform: str | None = None,
+    max_documents: int = 5000,
+) -> dict[str, Any]:
+    """Pearson correlation between weather.<weather_field> and sentiment_score.
+
+    Elasticsearch has no license-free, portable correlation aggregation, so this scans
+    documents via :func:`iter_posts_batches` (same pagination already used by
+    ``get_all_posts``) and computes the coefficient client-side. Intended for
+    exploratory/demo use, not a hot path — bounded by ``max_documents``.
+    """
+    if weather_field not in WEATHER_CORRELATION_FIELDS:
+        raise ValueError(
+            f"weather_field must be one of {WEATHER_CORRELATION_FIELDS}, got {weather_field!r}"
+        )
+
+    xs: list[float] = []
+    ys: list[float] = []
+    scanned = 0
+    for batch in iter_posts_batches(region_slug, social_platform=social_platform):
+        for post in batch:
+            scanned += 1
+            weather = post.get("weather") or {}
+            x = weather.get(weather_field)
+            y = post.get("sentiment_score")
+            if isinstance(x, (int, float)) and not isinstance(x, bool) and isinstance(
+                y, (int, float)
+            ) and not isinstance(y, bool):
+                xs.append(float(x))
+                ys.append(float(y))
+            if scanned >= max_documents:
+                break
+        if scanned >= max_documents:
+            break
+
+    correlation = _pearson(xs, ys)
+    return {
+        "weather_field": weather_field,
+        "n": len(xs),
+        "scanned": scanned,
+        "correlation": correlation,
+        "note": (
+            f"Pearson correlation between weather.{weather_field} and sentiment_score "
+            f"across up to {max_documents} sampled documents."
+        ),
+    }

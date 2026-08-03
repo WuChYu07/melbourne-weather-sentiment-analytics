@@ -1,0 +1,18 @@
+# Local-only Elasticsearch for development (see README "Local development with sample
+# data"). The original MRC-hosted cluster this project targeted in production is no
+# longer available; this is a throwaway single-node substitute for local dev/demo,
+# not a deployment artifact (Fission/K8s manifests are unaffected).
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.14.3
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ports:
+      - "9200:9200"
+    volumes:
+      - es_local_data:/usr/share/elasticsearch/data
+
+volumes:
+  es_local_data:

@@ -66,9 +66,12 @@ spec:
             limits:
               cpu: "1000m"
               memory: "512Mi"
+          # /health is liveness-only (process up). /health/ready checks Elasticsearch
+          # connectivity via region_es.ping() — readinessProbe must use it, or K8s will
+          # route traffic to a pod that can't actually reach ES yet.
           readinessProbe:
             httpGet:
-              path: /health
+              path: /health/ready
               port: 8080
             initialDelaySeconds: 5
             periodSeconds: 10

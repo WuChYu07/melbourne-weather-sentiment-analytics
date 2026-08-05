@@ -85,6 +85,36 @@ def test_sentiment_by_day(mock_search, region_es_credentials):
     body = mock_search.call_args[0][1]
     assert body["aggs"]["by_day"]["date_histogram"]["field"] == "post_created_at"
     assert body["aggs"]["by_day"]["date_histogram"]["calendar_interval"] == "day"
+    assert body["aggs"]["by_day"]["date_histogram"]["time_zone"] == "Australia/Melbourne"
+
+
+@patch.object(region_es, "search")
+def test_sentiment_by_day_uses_region_timezone(mock_search, region_es_credentials):
+    mock_search.return_value = {"aggregations": {"by_day": {"buckets": []}}}
+    region_es.sentiment_by_day("brisbane")
+    body = mock_search.call_args[0][1]
+    assert body["aggs"]["by_day"]["date_histogram"]["time_zone"] == "Australia/Brisbane"
+
+
+class TestRegionTimezone:
+    def test_default_known_cities(self, reset_region_es_client):
+        assert region_es._region_timezone("melbourne") == "Australia/Melbourne"
+        assert region_es._region_timezone("sydney") == "Australia/Sydney"
+        assert region_es._region_timezone("brisbane") == "Australia/Brisbane"
+
+    def test_unknown_city_falls_back_to_melbourne(self, reset_region_es_client):
+        assert region_es._region_timezone("perth") == "Australia/Melbourne"
+
+    def test_env_map_wins(self, monkeypatch, reset_region_es_client):
+        monkeypatch.setenv("REGION_TIMEZONE_MAP", '{"perth":"Australia/Perth"}')
+        assert region_es._region_timezone("perth") == "Australia/Perth"
+        monkeypatch.delenv("REGION_TIMEZONE_MAP", raising=False)
+
+    def test_invalid_env_json_raises(self, monkeypatch, reset_region_es_client):
+        monkeypatch.setenv("REGION_TIMEZONE_MAP", "not-json")
+        with pytest.raises(ValueError, match="REGION_TIMEZONE_MAP"):
+            region_es._region_timezone("melbourne")
+        monkeypatch.delenv("REGION_TIMEZONE_MAP", raising=False)
 
 
 class TestPearson:
@@ -128,3 +158,19 @@ def test_weather_sentiment_correlation_computes_over_batches(mock_iter, region_e
     assert out["weather_field"] == "temp"
     assert out["n"] == 2
     assert out["correlation"] == pytest.approx(1.0)
+    # scanned=4 < max_documents=5000 default -> every matching doc was covered, not just
+    # a recent slice, so this must NOT claim to be truncated/sampled.
+    assert out["truncated"] is False
+    assert "sampled" not in out["note"]
+    assert "all 4 matching documents" in out["note"]
+
+
+@patch.object(region_es, "iter_posts_batches")
+def test_weather_sentiment_correlation_truncated_when_cap_reached(mock_iter, region_es_credentials):
+    batch = [{"weather": {"temp": float(i)}, "sentiment_score": 0.1} for i in range(3)]
+    mock_iter.return_value = iter([batch, batch, batch])  # 9 docs total, cap below that
+    out = region_es.weather_sentiment_correlation("melbourne", weather_field="temp", max_documents=5)
+    assert out["scanned"] == 5
+    assert out["truncated"] is True
+    assert "most recently created" in out["note"]
+    assert "max_documents=5" in out["note"]

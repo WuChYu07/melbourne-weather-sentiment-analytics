@@ -41,15 +41,19 @@ spec:
             limits:
               cpu: "2000m"
               memory: "3Gi"
+          # /health is liveness-only (process up, does not imply the model is loaded).
+          # /health/ready checks RobertaSentiment.is_ready() — readinessProbe and
+          # startupProbe must use it, or K8s will route traffic to a pod whose first
+          # real request pays the full model-load latency.
           readinessProbe:
             httpGet:
-              path: /health
+              path: /health/ready
               port: 8080
             periodSeconds: 10
             timeoutSeconds: 5
           startupProbe:
             httpGet:
-              path: /health
+              path: /health/ready
               port: 8080
             periodSeconds: 10
             failureThreshold: 30

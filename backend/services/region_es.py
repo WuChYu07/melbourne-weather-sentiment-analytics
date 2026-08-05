@@ -23,6 +23,10 @@ Shared-index mode (env OR region_defaults.json shared_index):
   Filter documents with ``term`` on field ``location``. Mapping from env REGION_LOCATION_MAP,
   else region_defaults.json ``location_map``, else ``region_slug.title()`` (Melbourne, Sydney).
 
+Timezone (used by ``sentiment_by_day`` to bucket by *local* calendar day, not UTC):
+  Mapping from env REGION_TIMEZONE_MAP, else region_defaults.json ``timezone_map``, else
+  a small built-in default for melbourne/sydney/brisbane, else "Australia/Melbourne".
+
 Environment:
   ELASTICSEARCH_USER, ELASTICSEARCH_PASSWORD — required (no defaults in code; do not commit secrets).
   ELASTICSEARCH_URL — optional. If unset:
@@ -201,6 +205,43 @@ def _build_query(region_slug: str, extra_must: list[dict] | None = None) -> dict
     if len(must) == 1:
         return must[0]
     return {"bool": {"must": must}}
+
+
+# Fallback only — REGION_TIMEZONE_MAP / region_defaults.json's timezone_map should be
+# preferred for anything beyond these three cities (see _region_timezone).
+_DEFAULT_REGION_TIMEZONES = {
+    "melbourne": "Australia/Melbourne",
+    "sydney": "Australia/Sydney",
+    "brisbane": "Australia/Brisbane",
+}
+
+
+def _region_timezone(region_slug: str) -> str:
+    """IANA timezone used to bucket ``sentiment_by_day`` by local calendar day.
+
+    Elasticsearch's ``date_histogram`` buckets by UTC day unless given an explicit
+    ``time_zone`` — without this, a post made late at night in Melbourne could be
+    silently counted against the wrong day. Resolution order mirrors
+    ``_region_must_clauses``: REGION_TIMEZONE_MAP env -> region_defaults.json's
+    ``timezone_map`` -> a small built-in default for the three known cities ->
+    Australia/Melbourne.
+    """
+    slug = normalize_region_slug(region_slug)
+    raw = os.environ.get("REGION_TIMEZONE_MAP", "").strip()
+    if raw:
+        try:
+            m = json.loads(raw)
+        except json.JSONDecodeError as e:
+            raise ValueError(f"REGION_TIMEZONE_MAP must be valid JSON: {e}") from e
+        if not isinstance(m, dict):
+            raise ValueError("REGION_TIMEZONE_MAP must be a JSON object")
+        if slug in m:
+            return str(m[slug])
+    d = _region_defaults()
+    tm = d.get("timezone_map")
+    if isinstance(tm, dict) and slug in tm:
+        return str(tm[slug])
+    return _DEFAULT_REGION_TIMEZONES.get(slug, "Australia/Melbourne")
 
 
 def search(region_slug: str, body: dict) -> dict:
@@ -435,7 +476,12 @@ def avg_sentiment_by_weather_condition(
 def sentiment_by_day(
     region_slug: str, social_platform: str | None = None
 ) -> list[dict[str, Any]]:
-    """Daily time series: post count + average sentiment_score per calendar day."""
+    """Daily time series: post count + average sentiment_score per *local* calendar day.
+
+    Bucketed in the region's own timezone (see `_region_timezone`), not UTC — without
+    an explicit ``time_zone``, Elasticsearch's ``date_histogram`` buckets by UTC day,
+    which would silently misfile a late-night local post into the wrong date.
+    """
     extra: list[dict] = []
     if social_platform and social_platform.strip():
         extra.append({"term": {"social_platform": social_platform.strip()}})
@@ -445,7 +491,11 @@ def sentiment_by_day(
         "query": _build_query(region_slug, extra),
         "aggs": {
             "by_day": {
-                "date_histogram": {"field": "post_created_at", "calendar_interval": "day"},
+                "date_histogram": {
+                    "field": "post_created_at",
+                    "calendar_interval": "day",
+                    "time_zone": _region_timezone(region_slug),
+                },
                 "aggs": {"avg_score": {"avg": {"field": "sentiment_score"}}},
             }
         },
@@ -497,6 +547,12 @@ def weather_sentiment_correlation(
     documents via :func:`iter_posts_batches` (same pagination already used by
     ``get_all_posts``) and computes the coefficient client-side. Intended for
     exploratory/demo use, not a hot path — bounded by ``max_documents``.
+
+    Not a random sample: :func:`iter_posts_batches` walks newest-first
+    (``post_created_at desc``), so when the index has more than ``max_documents``
+    matching documents, this covers only the most recent slice — see the returned
+    ``truncated`` flag. If ``truncated`` is False, every matching document was
+    included and there's no recency bias to worry about.
     """
     if weather_field not in WEATHER_CORRELATION_FIELDS:
         raise ValueError(
@@ -523,13 +579,22 @@ def weather_sentiment_correlation(
             break
 
     correlation = _pearson(xs, ys)
+    truncated = scanned >= max_documents
+    note = (
+        f"Pearson correlation between weather.{weather_field} and sentiment_score, "
+        + (
+            f"computed over the {scanned} most recently created matching documents "
+            f"(capped at max_documents={max_documents}; older documents beyond that "
+            "were not included — see 'truncated')."
+            if truncated
+            else f"computed over all {scanned} matching documents (no cap reached)."
+        )
+    )
     return {
         "weather_field": weather_field,
         "n": len(xs),
         "scanned": scanned,
+        "truncated": truncated,
         "correlation": correlation,
-        "note": (
-            f"Pearson correlation between weather.{weather_field} and sentiment_score "
-            f"across up to {max_documents} sampled documents."
-        ),
+        "note": note,
     }

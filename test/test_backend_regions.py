@@ -66,3 +66,31 @@ def test_region_weather_correlation(mock_corr):
 def test_region_weather_correlation_invalid_field_returns_400():
     r = client.get("/regions/melbourne/sentiment/weather_correlation?field=humidity")
     assert r.status_code == 400
+
+
+def test_health_is_static_ok():
+    r = client.get("/health")
+    assert r.status_code == 200
+    assert r.json() == {"status": "ok"}
+
+
+@patch("backend.app.region_es.ping")
+def test_health_ready_200_when_es_reachable(mock_ping):
+    mock_ping.return_value = True
+    r = client.get("/health/ready")
+    assert r.status_code == 200
+    assert r.json()["status"] == "ready"
+
+
+@patch("backend.app.region_es.ping")
+def test_health_ready_503_when_es_ping_false(mock_ping):
+    mock_ping.return_value = False
+    r = client.get("/health/ready")
+    assert r.status_code == 503
+
+
+@patch("backend.app.region_es.ping")
+def test_health_ready_503_when_es_raises(mock_ping):
+    mock_ping.side_effect = RuntimeError("Elasticsearch credentials are not configured")
+    r = client.get("/health/ready")
+    assert r.status_code == 503

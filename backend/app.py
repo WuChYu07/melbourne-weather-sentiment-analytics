@@ -158,7 +158,20 @@ def root():
 
 @app.get("/health")
 def health():
+    """Liveness only — process is up. Does not check Elasticsearch; use /health/ready
+    for that (readinessProbe should point there, not here — see k8s/backend-deployment.yaml)."""
     return {"status": "ok"}
+
+
+@app.get("/health/ready")
+def health_ready():
+    try:
+        ok = region_es.ping()
+    except Exception as e:
+        raise HTTPException(status_code=503, detail=f"Elasticsearch not reachable: {e}") from e
+    if not ok:
+        raise HTTPException(status_code=503, detail="Elasticsearch ping returned false")
+    return {"status": "ready"}
 
 # --- Regional weather + multi-platform harvester (scalable by city slug) ---
 @app.get("/regions/{region}/posts", tags=["regions"])

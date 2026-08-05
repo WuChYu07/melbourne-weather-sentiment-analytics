@@ -7,5 +7,10 @@
     "melbourne": "Melbourne",
     "sydney": "Sydney",
     "brisbane": "Brisbane"
+  },
+  "timezone_map": {
+    "melbourne": "Australia/Melbourne",
+    "sydney": "Australia/Sydney",
+    "brisbane": "Australia/Brisbane"
   }
 }

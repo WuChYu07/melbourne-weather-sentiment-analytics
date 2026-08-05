@@ -21,3 +21,14 @@ def test_roberta_sentiment_empty_string_no_model_load():
     assert score == 0.0
     assert probs["neutral"] == 1.0
     assert s._model is None
+
+
+def test_is_ready_false_before_load():
+    s = sentiment_roberta.RobertaSentiment()
+    assert s.is_ready() is False
+
+
+def test_is_ready_true_after_fake_load():
+    s = sentiment_roberta.RobertaSentiment()
+    s._model = object()  # simulate a loaded model without touching torch/transformers
+    assert s.is_ready() is True

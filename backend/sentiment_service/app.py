@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import os
+from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
@@ -17,9 +18,22 @@ from sentiment_roberta import RobertaSentiment
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger("sentiment-service")
 
-app = FastAPI(title="CCC Sentiment Service")
 sentiment = RobertaSentiment()
 _API_TOKEN = os.environ.get("SENTIMENT_SERVICE_TOKEN", "")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Runs under `uvicorn app:app` (the actual Dockerfile CMD) as well as
+    # `python app.py` — unlike the old `if __name__ == "__main__": sentiment.warmup()`,
+    # which only ever ran under the latter and was dead code in the real deployment.
+    logger.info("Loading sentiment model (%s)...", sentiment.model_name)
+    sentiment.warmup()
+    logger.info("Sentiment model ready.")
+    yield
+
+
+app = FastAPI(title="CCC Sentiment Service", lifespan=lifespan)
 
 
 class ScoreRequest(BaseModel):
@@ -39,7 +53,16 @@ def _check_auth(x_api_key: str = Header(default="")) -> None:
 
 @app.get("/health")
 def health():
+    """Liveness only — process is up. Does not imply the model is loaded; use
+    /health/ready for that (readinessProbe/startupProbe should point there)."""
     return {"status": "ok", "model": sentiment.model_name}
+
+
+@app.get("/health/ready")
+def health_ready():
+    if not sentiment.is_ready():
+        raise HTTPException(status_code=503, detail="model not loaded yet")
+    return {"status": "ready", "model": sentiment.model_name}
 
 
 @app.post("/score")
@@ -71,5 +94,7 @@ def score_batch(payload: BatchScoreRequest, _: None = Depends(_check_auth)):
 if __name__ == "__main__":
     import uvicorn
 
-    sentiment.warmup()
+    # No explicit sentiment.warmup() here — the "startup" event above runs it under
+    # uvicorn's ASGI lifespan regardless of entrypoint, so calling it again here would
+    # just be redundant.
     uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", "8080")))

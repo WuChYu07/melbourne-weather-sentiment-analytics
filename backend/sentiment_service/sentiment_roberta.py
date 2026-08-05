@@ -9,6 +9,7 @@ cross-package import. Update both if you change the API.
 from __future__ import annotations
 
 import os
+import threading
 from typing import Tuple
 
 
@@ -25,6 +26,11 @@ class RobertaSentiment:
         self._softmax = None
         self._torch_no_grad = None
         self._label_for_idx: list[str] = []
+        self._load_lock = threading.Lock()
+
+    def is_ready(self) -> bool:
+        """True once the model is actually loaded in memory (not just constructed)."""
+        return self._model is not None
 
     def warmup(self) -> None:
         self._ensure_loaded()
@@ -33,26 +39,39 @@ class RobertaSentiment:
     def _ensure_loaded(self) -> None:
         if self._model is not None:
             return
-        import torch
-        from torch.nn import functional as F
-        from transformers import AutoModelForSequenceClassification, AutoTokenizer
+        # FastAPI runs sync routes in a thread pool; without this lock, concurrent
+        # first requests could each see `_model is None` and race to load/assign the
+        # model/tokenizer attributes at the same time.
+        with self._load_lock:
+            if self._model is not None:
+                return
+            import torch
+            from torch.nn import functional as F
+            from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
-        self._tokenizer = AutoTokenizer.from_pretrained(self.model_name)
-        self._model = AutoModelForSequenceClassification.from_pretrained(self.model_name)
-        self._model.eval()
-        self._softmax = F.softmax
-        self._torch_no_grad = torch.no_grad
+            tokenizer = AutoTokenizer.from_pretrained(self.model_name)
+            model = AutoModelForSequenceClassification.from_pretrained(self.model_name)
+            model.eval()
 
-        id2label = self._model.config.id2label
-        self._label_for_idx = []
-        for i in sorted(id2label):
-            label = str(id2label[i]).lower()
-            if label.startswith("neg"):
-                self._label_for_idx.append("negative")
-            elif label.startswith("pos"):
-                self._label_for_idx.append("positive")
-            else:
-                self._label_for_idx.append("neutral")
+            id2label = model.config.id2label
+            label_for_idx: list[str] = []
+            for i in sorted(id2label):
+                label = str(id2label[i]).lower()
+                if label.startswith("neg"):
+                    label_for_idx.append("negative")
+                elif label.startswith("pos"):
+                    label_for_idx.append("positive")
+                else:
+                    label_for_idx.append("neutral")
+
+            # Assign fully-built state last, so a concurrent reader that skipped the
+            # lock (the `if self._model is not None: return` fast path above) never
+            # observes a partially-initialized instance.
+            self._softmax = F.softmax
+            self._torch_no_grad = torch.no_grad
+            self._label_for_idx = label_for_idx
+            self._tokenizer = tokenizer
+            self._model = model
 
     def score(self, text: str) -> Tuple[float, str, dict]:
         if not text or not text.strip():

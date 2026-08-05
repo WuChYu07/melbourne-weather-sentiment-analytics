@@ -2,12 +2,8 @@
 
 Per-platform Fission harvesters that collect Melbourne-related social posts,
 attach the latest BOM observation as `weather`, score the text with the
-shared `sentiment-service` (RoBERTa or VADER), and bulk-index the result into
-the unified Elasticsearch index `melbourne_sentiment_v4`.
-
-> This is an extract of my own modules from a 5-person COMP90024 group
-> assignment — a third harvester platform (Bluesky) existed in the original
-> project but was a teammate's module and isn't included here.
+shared RoBERTa `sentiment-service`, and bulk-index the result into the
+unified Elasticsearch index `melbourne_sentiment_v4`.
 
 ```
 weather_harvester/

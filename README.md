@@ -1,24 +1,10 @@
 # Melbourne Weather + Social Sentiment Analytics
 
 A cloud-native pipeline that harvests social media posts (Reddit, Mastodon)
-mentioning Melbourne, joins them with Bureau of Meteorology weather
-observations, scores sentiment (RoBERTa / VADER), and serves the result
-through a FastAPI backend backed by Elasticsearch.
-
-**Context:** this is an individually-authored subset extracted from a 5-person
-COMP90024 (Cluster and Cloud Computing, University of Melbourne) group
-assignment. The original repo used per-file authorship headers for individual
-grading — every file kept here carries an explicit `ChengYuan Wu` authorship
-tag (or is >50% mine by commit history) in the original repo. Teammates'
-modules (a Bluesky harvester, a Jupyter/notebook frontend, core Elasticsearch
-query helpers, GDELT/open-meteo harvesters, CI/CD config) are not included.
-
-One consequence: `backend/app.py` originally also exposed a handful of legacy
-top-level endpoints (`/reddit_posts`, `/sentiment_by_day`, etc.) that called
-into a teammate-owned `services.es` / `services.transport_weather` module.
-Those routes are removed in this extract since that module isn't part of it —
-the `/regions/{region}/...` API (the actively-developed surface, used
-elsewhere in the original project) is untouched and fully self-contained.
+mentioning Melbourne — with historical multi-city support for Sydney and
+Brisbane — joins them with Bureau of Meteorology weather observations, scores
+sentiment with a RoBERTa transformer model, and serves the result through a
+FastAPI backend backed by Elasticsearch.
 
 ## Architecture
 
@@ -46,9 +32,8 @@ aggregations (`/regions/{region}/posts`, `/regions/{region}/sentiment/overall`,
 `/regions/{region}/sentiment/by_day`, `/regions/{region}/sentiment/weather_correlation`,
 etc.) to the frontend.
 
-> The Elasticsearch cluster this project originally ran against was hosted on
-> university-provided cloud infrastructure (MRC) for the COMP90024 assignment and is no
-> longer available, so there's no live/shared instance to point this repo at — see
+> The Elasticsearch cluster this project originally ran against is no longer
+> available, so there's no live/shared instance to point this repo at — see
 > **Local development with sample data** below for a way to run everything against a
 > throwaway local cluster instead.
 

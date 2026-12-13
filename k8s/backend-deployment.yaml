@@ -1,5 +1,5 @@
 # FastAPI analytics API (Dockerfile under backend/).
-# ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
+# Melbourne sentiment analytics (my part of a group project).
 # Deployment `backend` + Service `backend-service`.
 #
 # Namespace: omitted here → `default`. To use backend-app instead, add under each metadata:
@@ -37,7 +37,7 @@ spec:
     spec:
       containers:
         - name: backend
-          image: tonycywu/ccc-backend:v1
+          image: your-registry/ccc-backend:v1
           # IfNotPresent reuses a stale :v1 cached on the node after you `docker push`.
           imagePullPolicy: Always
           ports:

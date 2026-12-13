@@ -1,5 +1,5 @@
 #!/bin/bash
-#ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
+#Melbourne sentiment analytics (my part of a group project).
 # This is the build script for the weather data serialization.
 # Fission Python builder: runs in unpacked source dir; ${DEPLOY_PKG} is the staging dir for the function.
 set -e

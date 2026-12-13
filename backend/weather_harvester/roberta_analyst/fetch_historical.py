@@ -1,5 +1,5 @@
 """
-ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
+Melbourne sentiment analytics (my part of a group project).
 One-off historical harvester (run locally, not via Fission).
 
 Multi-city: pass --city melbourne|sydney|brisbane (default melbourne, or env BOM_CITY)

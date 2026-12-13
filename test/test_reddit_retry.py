@@ -1,4 +1,4 @@
-"""ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
+"""Melbourne sentiment analytics (my part of a group project).
 
 Tests for Reddit GET retry helper (load ``fetch.py`` under a unique module name)."""
 

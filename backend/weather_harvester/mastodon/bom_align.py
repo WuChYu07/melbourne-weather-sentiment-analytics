@@ -1,5 +1,5 @@
 """
-ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
+Melbourne sentiment analytics (my part of a group project).
 Align Reddit post times with BOM observation time series.
 
 The IDV60901 JSON feed returns multiple observations in one response

@@ -1,8 +1,7 @@
 """
-FastAPI backend — regional ``/regions`` analytics APIs (ChengYuan Wu).
+FastAPI backend — regional ``/regions`` analytics APIs.
 
-Extracted from a COMP90024 (Cluster and Cloud Computing, University of
-Melbourne) group assignment; see repo README for what this subset covers.
+Extracted from a university group project; see repo README for what this subset covers.
 The original file also exposed a handful of legacy top-level endpoints
 (``/reddit_posts``, ``/sentiment_by_day``, etc.) that called into a
 teammate-owned ``services.es`` / ``services.transport_weather`` module — those

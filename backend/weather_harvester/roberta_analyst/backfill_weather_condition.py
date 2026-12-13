@@ -1,5 +1,5 @@
 """
-ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
+Melbourne sentiment analytics (my part of a group project).
 Backfill weather.condition on existing Elasticsearch docs using BOM DWO CSVs.
 
 Use after upgrading bom_historical.parse_dwo_csv to derive condition from rain + cloud oktas.

@@ -1,4 +1,4 @@
-# ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
+# Melbourne sentiment analytics (my part of a group project).
 # This is the deployment configuration for the sentiment service.
 apiVersion: apps/v1
 kind: Deployment

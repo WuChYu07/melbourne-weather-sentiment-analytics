@@ -1,5 +1,5 @@
 """
-ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
+Melbourne sentiment analytics (my part of a group project).
 Mastodon harvester (Melbourne hashtag) -> Roberta sentiment-service -> Elasticsearch.
 
 Output schema is the unified v4 schema (same as Reddit / Bluesky), so all

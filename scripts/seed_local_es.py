@@ -1,5 +1,5 @@
 """
-ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
+Melbourne sentiment analytics (my part of a group project).
 Seed a local Elasticsearch (see docker-compose.yml) with synthetic weather+sentiment
 documents, for local development / demoing the `/regions/{region}/sentiment/*` API
 without a live harvester or the original MRC-hosted cluster this project targeted in

@@ -1,4 +1,4 @@
-"""ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
+"""Melbourne sentiment analytics (my part of a group project).
 
 Mastodon ``validate_document_for_schema_v4`` (isolated import)."""
 

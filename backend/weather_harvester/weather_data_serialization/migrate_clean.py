@@ -1,5 +1,5 @@
 """
-ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
+Melbourne sentiment analytics (my part of a group project).
 weather_data_serialization / Fission prune job.
 
 Scan the cleaned Elasticsearch index and delete documents that fail the same

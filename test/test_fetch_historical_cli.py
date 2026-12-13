@@ -1,4 +1,4 @@
-"""ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
+"""Melbourne sentiment analytics (my part of a group project).
 
 Tests for ``roberta_analyst/fetch_historical.py`` argument parsing / city-profile
 derivation (no Reddit/BOM/ES network calls)."""

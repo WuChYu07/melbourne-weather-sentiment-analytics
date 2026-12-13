@@ -1,5 +1,5 @@
 #!/bin/bash
-# ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
+# Melbourne sentiment analytics (my part of a group project).
 set -e
 pip3 install -r requirements.txt -t "${DEPLOY_PKG}"
 shopt -s nullglob

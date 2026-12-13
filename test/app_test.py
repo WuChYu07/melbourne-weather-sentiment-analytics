@@ -1,4 +1,4 @@
-"""ChengYuan Wu.
+"""
 
 Note: the original also had tests for /reddit_posts and /top_keywords, which
 called into a teammate-owned services.es module removed from this extract —

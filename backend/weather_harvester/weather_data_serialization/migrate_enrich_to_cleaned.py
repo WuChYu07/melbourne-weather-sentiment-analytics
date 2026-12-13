@@ -1,5 +1,5 @@
 """
-ChengYuan Wu — COMP90024 individual extract (student ID 1733129).
+Melbourne sentiment analytics (my part of a group project).
 One-off local migration: read all docs from a source ES index, enrich weather from BOM DWO CSV,
 normalize weather.condition to six labels, drop docs that still have no usable condition,
 write into melbourne_sentiment_cleaned.

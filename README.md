@@ -6,6 +6,8 @@ Brisbane — joins them with Bureau of Meteorology weather observations, scores
 sentiment with a RoBERTa transformer model, and serves the result through a
 FastAPI backend backed by Elasticsearch.
 
+> This was a university group project. The code in this repository is my part.
+
 ## Architecture
 
 ```

@@ -40,9 +40,15 @@ spec:
           - name: ELASTICSEARCH_BULK_URL
             value: https://elasticsearch-es-http.elastic.svc.cluster.local:9200/melbourne_sentiment_cleaned/_bulk
           - name: ELASTICSEARCH_USER
-            value: elastic
+            valueFrom:
+              secretKeyRef:
+                name: weather-clean-es-credentials
+                key: username
           - name: ELASTICSEARCH_PASSWORD
-            value: elastic
+            valueFrom:
+              secretKeyRef:
+                name: weather-clean-es-credentials
+                key: password
           - name: ELASTICSEARCH_VERIFY_SSL
             value: "false"
           - name: REDDIT_LIMIT
@@ -51,8 +57,6 @@ spec:
             value: "45"
           - name: SENTIMENT_TIMEOUT
             value: "90"
-          - name: SENTIMENT_BATCH_SIZE
-            value: "64"
           - name: ELASTICSEARCH_TIMEOUT
             value: "90"
           - name: BOM_POST_MATCH_MODE

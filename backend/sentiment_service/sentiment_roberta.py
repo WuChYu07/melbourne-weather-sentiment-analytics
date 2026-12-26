@@ -1,9 +1,7 @@
 """
 Melbourne sentiment analytics (my part of a group project).
-RoBERTa scoring.
-
-Same RobertaSentiment as in Test_Fetch but copied here so the service has no
-cross-package import. Update both if you change the API.
+RoBERTa scoring, used only by this service. The harvesters call it over HTTP
+(see their sentiment_client.py).
 """
 
 from __future__ import annotations

@@ -11,15 +11,15 @@ FastAPI backend backed by Elasticsearch.
 ## Architecture
 
 ```
-weather_harvester/              # Fission (serverless) harvesters
-├── roberta_analyst/             # Reddit -> RoBERTa sentiment (cron hourly; also
-│                                 #   the historical/backfill CLI, --city melbourne|sydney|brisbane)
-├── mastodon/                    # Mastodon -> RoBERTa sentiment (cron hourly)
-└── weather_data_serialization/   # Elasticsearch index maintenance / prune job
-
-sentiment_service/               # Shared RoBERTa scoring HTTP service (K8s, HPA)
-services/region_es.py            # Elasticsearch query layer behind the API
-app.py                           # FastAPI backend (/regions/{region}/...)
+backend/
+├── app.py                          # FastAPI backend (/regions/{region}/...)
+├── services/region_es.py           # Elasticsearch query layer behind the API
+├── sentiment_service/              # Shared RoBERTa scoring HTTP service (K8s, HPA)
+└── weather_harvester/              # Fission (serverless) harvesters
+    ├── roberta_analyst/            # Reddit (hourly; also the historical/backfill
+    │                               #   CLI, --city melbourne|sydney|brisbane)
+    ├── mastodon/                   # Mastodon (hourly)
+    └── weather_data_serialization/ # Elasticsearch index maintenance / prune job
 ```
 
 An earlier VADER-based sentiment variant (`vader_analyst/`, lexicon scoring, no HTTP
@@ -98,7 +98,7 @@ zero results, wait a moment and retry.
 
 ## Deploying
 
-- `sentiment_service/README.md` — build/deploy the shared scoring service to K8s
+- `backend/sentiment_service/README.md` — build/deploy the shared scoring service to K8s
 - `backend/weather_harvester/README.md` — Fission spec workflow for the harvesters
 - `k8s/backend-deployment.yaml` / `backend-service.yaml` — deploy the FastAPI backend
 

@@ -30,6 +30,7 @@ Run locally (you must port-forward the cluster services first):
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import logging
 import os
@@ -70,14 +71,23 @@ DEFAULT_USER_AGENT = os.environ.get(
 )
 
 
+# Give up after this many HTTP 429 answers in a row (30 s apart).
+MAX_RATE_LIMIT_RETRIES = 10
+
+
 def _to_iso_z(dt: datetime) -> str:
     return dt.replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
+_LINE_BREAK_RE = re.compile(r"<br\s*/?>|</p>", re.IGNORECASE)
+_HTML_TAG_RE = re.compile(r"<[^>]*>")
+
+
 def clean_html(raw_html: str) -> str:
-    """Remove HTML tags from Mastodon content for better sentiment analysis."""
-    cleanr = re.compile('<.*?>')
-    return re.sub(cleanr, '', raw_html)
+    """Mastodon HTML -> plain text: keep words apart at line breaks, decode ``&amp;`` etc."""
+    text = _LINE_BREAK_RE.sub(" ", raw_html or "")
+    text = html.unescape(_HTML_TAG_RE.sub("", text))
+    return " ".join(text.split())
 
 
 def fetch_mastodon_history(
@@ -104,6 +114,7 @@ def fetch_mastodon_history(
                 datetime.fromtimestamp(since_epoch, tz=timezone.utc).isoformat() if since_epoch else "unlimited",
                 datetime.fromtimestamp(until_epoch, tz=timezone.utc).isoformat() if until_epoch else "now")
 
+    rate_limited = 0
     while len(posts) < max_total:
         params = {"limit": min(page_size, max_total - len(posts))}
         if max_id:
@@ -116,9 +127,14 @@ def fetch_mastodon_history(
             break
             
         if r.status_code == 429:
+            rate_limited += 1
+            if rate_limited > MAX_RATE_LIMIT_RETRIES:
+                logger.warning("Mastodon still rate-limited; stopping with %d posts", len(posts))
+                break
             logger.warning("Mastodon rate-limited; sleeping 30s")
             time.sleep(30)
             continue
+        rate_limited = 0
             
         if r.status_code != 200:
             logger.warning("Mastodon %s -> HTTP %s", base_url, r.status_code)

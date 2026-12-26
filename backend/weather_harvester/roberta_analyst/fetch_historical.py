@@ -615,7 +615,10 @@ def main():
     until_epoch: Optional[float] = None
     if args.until:
         try:
-            until_dt = datetime.strptime(args.until, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+            # End of the day, so posts created on the --until date itself are kept.
+            until_dt = datetime.strptime(args.until, "%Y-%m-%d").replace(
+                hour=23, minute=59, second=59, tzinfo=timezone.utc
+            )
             until_epoch = until_dt.timestamp()
             logger.info("Filtering posts created on/before %s (epoch=%d)", args.until, int(until_epoch))
         except ValueError:

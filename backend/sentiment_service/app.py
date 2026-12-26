@@ -94,7 +94,7 @@ def score_batch(payload: BatchScoreRequest, _: None = Depends(_check_auth)):
 if __name__ == "__main__":
     import uvicorn
 
-    # No explicit sentiment.warmup() here — the "startup" event above runs it under
-    # uvicorn's ASGI lifespan regardless of entrypoint, so calling it again here would
+    # No explicit sentiment.warmup() here — the lifespan handler above runs it under
+    # uvicorn regardless of entrypoint, so calling it again here would
     # just be redundant.
     uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", "8080")))

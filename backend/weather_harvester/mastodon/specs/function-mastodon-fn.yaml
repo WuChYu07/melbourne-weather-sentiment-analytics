@@ -40,9 +40,15 @@ spec:
           - name: ELASTICSEARCH_BULK_URL
             value: https://elasticsearch-es-http.elastic.svc.cluster.local:9200/melbourne_sentiment_cleaned/_bulk
           - name: ELASTICSEARCH_USER
-            value: elastic
+            valueFrom:
+              secretKeyRef:
+                name: weather-clean-es-credentials
+                key: username
           - name: ELASTICSEARCH_PASSWORD
-            value: elastic
+            valueFrom:
+              secretKeyRef:
+                name: weather-clean-es-credentials
+                key: password
           - name: ELASTICSEARCH_VERIFY_SSL
             value: "false"
           - name: MASTODON_LIMIT

@@ -243,9 +243,9 @@ def derive_dwo_condition(
         return "clear"
     avg = sum(oktas) / len(oktas)
     if avg < 1.6:
-        return "mostly clear"
-    if avg < 3.2:
         return "clear"
+    if avg < 3.2:
+        return "mostly clear"
     if avg < 4.8:
         return "partly cloudy"
     if avg < 6.4:

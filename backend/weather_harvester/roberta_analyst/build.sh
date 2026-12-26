@@ -6,6 +6,3 @@ shopt -s nullglob
 for f in *.py; do
   cp -f "$f" "${DEPLOY_PKG}/"
 done
-if [ -d Test_Fetch ]; then
-  cp -rf Test_Fetch "${DEPLOY_PKG}/"
-fi

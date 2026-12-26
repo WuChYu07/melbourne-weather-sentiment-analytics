@@ -45,6 +45,9 @@ spec:
           env:
             - name: ELASTICSEARCH_URL
               value: "https://elasticsearch-es-http.elastic.svc.cluster.local:9200"
+            # The harvesters write every city into this one index (see their specs).
+            - name: SENTIMENT_SHARED_INDEX
+              value: "melbourne_sentiment_cleaned"
             - name: ELASTICSEARCH_VERIFY_SSL
               value: "false"
             - name: ELASTICSEARCH_REQUEST_TIMEOUT

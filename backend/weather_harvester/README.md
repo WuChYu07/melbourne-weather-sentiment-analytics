@@ -3,7 +3,7 @@
 Per-platform Fission harvesters that collect Melbourne-related social posts,
 attach the latest BOM observation as `weather`, score the text with the
 shared RoBERTa `sentiment-service`, and bulk-index the result into the
-unified Elasticsearch index `melbourne_sentiment_v4`.
+unified Elasticsearch index `melbourne_sentiment_cleaned` (document schema: v4).
 
 ```
 weather_harvester/
@@ -50,7 +50,7 @@ city outside the three built-in profiles. This replaced what used to be separate
 
 ## Index schema
 
-The unified `melbourne_sentiment_v4` schema is in each platform folder's
+The schema of `melbourne_sentiment_cleaned` is in each platform folder's
 `schema_v4.json` (single source of truth, kept in sync). It enforces:
 
 - `dynamic: strict` so unknown fields are rejected at ingest time
@@ -62,7 +62,7 @@ The unified `melbourne_sentiment_v4` schema is in each platform folder's
 Create / update the index once per cluster:
 
 ```bash
-INDEX=melbourne_sentiment_v4
+INDEX=melbourne_sentiment_cleaned
 curl -k -u elastic:elastic -H 'Content-Type: application/json' \
   -XPUT "https://localhost:9200/${INDEX}" \
   --data-binary @roberta_analyst/schema_v4.json
@@ -83,20 +83,23 @@ The Fission Python environment is shared across platforms; it lives only in
 `python` env exists, then the other platforms can attach to it.
 
 ```bash
+# 0) Elasticsearch credentials used by all three functions. Copy the example, put in
+#    the real password, and apply it in the namespace where Fission runs function pods.
+kubectl apply -f weather_data_serialization/specs/es-secret.example.yaml -n <fission-function-namespace>
+
 # 1) shared env + reddit
 cd roberta_analyst
 python -m zipfile -c specs/fetch-src-pack.zip *.py schema_v4.json requirements.txt build.sh
 python -m zipfile -l specs/fetch-src-pack.zip
+fission spec apply --specdir specs/
 
-# 2) mastodon
+# 2) mastodon (init once: creates specs/fission-deployment-config.yaml)
 cd ../mastodon
+fission spec init --specdir specs/
 python -m zipfile -c specs/mastodon-src-pack.zip *.py schema_v4.json requirements.txt build.sh
 fission spec apply --specdir specs/
 
-# 4) optional: periodic prune of cleaned index (after shared python env exists)
-#    Create ES credentials in the Fission executor namespace first, e.g. copy and edit
-#    ``weather_data_serialization/specs/es-secret.example.yaml`` then:
-#    ``kubectl apply -f specs/es-secret.example.yaml -n <fission-function-namespace>``
+# 3) optional: periodic prune of the index (after the shared python env exists)
 cd ../weather_data_serialization
 python -m zipfile -c specs/weather-clean-src-pack.zip migrate_clean.py schema_v4.json requirements.txt build.sh
 fission spec apply --specdir specs/

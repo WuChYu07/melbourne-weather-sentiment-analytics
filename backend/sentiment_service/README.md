@@ -3,7 +3,7 @@
 A small HTTP service that runs the `cardiffnlp/twitter-roberta-base-sentiment-latest`
 model. Each harvester (Reddit, Mastodon) calls it via HTTP, so:
 
-- The model is loaded **once** in the cluster (low memory & cold-start cost overall).
+- The model runs only in this service (2–6 pods), not inside every harvester function.
 - Every harvester team uses the **same** scoring contract.
 - Switching to a different model later only changes one Deployment.
 
@@ -21,6 +21,8 @@ Optional auth: set `SENTIMENT_SERVICE_TOKEN` env var; clients must send header `
 
 ## Deploy
 
+Run these from `backend/`.
+
 1. Build & push image to a registry the cluster can pull from:
 
    ```bash
@@ -35,6 +37,8 @@ Optional auth: set `SENTIMENT_SERVICE_TOKEN` env var; clients must send header `
    ```bash
    kubectl apply -f sentiment_service/k8s/deployment.yaml
    kubectl apply -f sentiment_service/k8s/service.yaml
+   kubectl apply -f sentiment_service/k8s/hpa.yaml   # 2 to 6 pods by CPU (needs metrics-server)
+   kubectl apply -f sentiment_service/k8s/pdb.yaml   # keep a pod up during node maintenance
    # optional auth:
    # kubectl apply -f sentiment_service/k8s/secret.example.yaml
    ```
@@ -84,5 +88,7 @@ score, label, probs = client.score(text)
 - Image size is ~1.5–2 GB (torch + transformers + model weights).
 - Model is pre-downloaded at build time so first request is fast.
 - Deployment requests 1 GiB / limits 3 GiB memory; tune as needed.
-- 1 replica is enough for hourly batches of ~50 texts. Increase replicas for
-  heavier traffic, or call `/score/batch` to amortize overhead.
+- One pod is fast enough for the hourly batches (~100 posts per platform); two are
+  kept so that scoring survives a pod restart, and the HPA adds more under load.
+- `/score/batch` saves HTTP round trips; inside the service the texts are still
+  scored one by one.

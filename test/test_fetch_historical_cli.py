@@ -94,3 +94,18 @@ def test_elasticsearch_config_raises_without_credentials(monkeypatch):
         assert False, "expected RuntimeError"
     except RuntimeError:
         pass
+
+
+def test_until_date_is_inclusive(monkeypatch):
+    _clear_city_env(monkeypatch)
+    monkeypatch.setattr(sys, "argv", ["fetch_historical.py", "--until", "2023-05-02"])
+    seen = {}
+
+    def fake_collect(*args, **kwargs):
+        seen.update(kwargs)
+        return []
+
+    monkeypatch.setattr(fetch_historical, "collect_reddit_history", fake_collect)
+    fetch_historical.main()
+    # 2023-05-02T23:59:59Z
+    assert seen["until_epoch"] == 1683071999

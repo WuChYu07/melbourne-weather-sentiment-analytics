@@ -20,6 +20,7 @@ Configurable env vars:
 
 from __future__ import annotations
 
+import html
 import json
 import logging
 import os
@@ -57,11 +58,15 @@ OUTPUT_JSON = OUTPUT_DIR / "documents_mastodon.json"
 DEFAULT_SENTIMENT_MODEL = "cardiffnlp/twitter-roberta-base-sentiment-latest"
 SENTIMENT_LABELS = ("negative", "neutral", "positive")
 
-_HTML_TAG_RE = re.compile(r"<.*?>")
+_LINE_BREAK_RE = re.compile(r"<br\s*/?>|</p>", re.IGNORECASE)
+_HTML_TAG_RE = re.compile(r"<[^>]*>")
 
 
 def clean_html(raw_html: str) -> str:
-    return _HTML_TAG_RE.sub("", raw_html or "")
+    """Mastodon HTML -> plain text: keep words apart at line breaks, decode ``&amp;`` etc."""
+    text = _LINE_BREAK_RE.sub(" ", raw_html or "")
+    text = html.unescape(_HTML_TAG_RE.sub("", text))
+    return " ".join(text.split())
 
 
 def validate_document_for_schema_v4(doc, post_label=""):

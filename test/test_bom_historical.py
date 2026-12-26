@@ -22,8 +22,8 @@ import bom_historical  # noqa: E402
     [
         (1.0, None, None, "Rain"),
         (0.0, None, None, "clear"),
-        (0.0, 0.0, 0.0, "mostly clear"),
-        (0.0, 2.0, 2.0, "clear"),
+        (0.0, 0.0, 0.0, "clear"),
+        (0.0, 2.0, 2.0, "mostly clear"),
         (0.0, 4.0, 4.0, "partly cloudy"),
         (0.0, 6.0, 6.0, "mostly cloudy"),
         (0.0, 8.0, 8.0, "cloudy"),
